@@ -19,7 +19,7 @@
   extends: ['config:recommended'],
   timezone: 'Europe/Brussels',
   // No Dependency Dashboard issue (config:recommended turns it on); Renovate closes the existing one.
-  dependencyDashboard: false,
+  dependencyDashboard: { enabled: false },
   // Conventional commits, like the rest of the history: `chore(deps): update cilium to v1.20.4`.
   semanticCommits: 'enabled',
   semanticCommitType: 'chore',
