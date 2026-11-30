@@ -26,6 +26,9 @@ the values are real and are generated or chosen by the owner.
 | apps | `authentik/authentik-immich-oidc`, `authentik/authentik-audiobookshelf-oidc` | `client-secret` | Immich's and Audiobookshelf's OIDC login: Authentik's blueprint | The apps keep the value in their own database, pasted once (`docs/runbooks/sso.md`) |
 | apps | `authentik/authentik-proxmox-oidc`, `authentik/authentik-technitium-oidc` | `client-secret` | Proxmox's and Technitium's OIDC login: Authentik's blueprint | Pasted once into the PVE realm and Technitium's SSO settings (`docs/runbooks/sso.md`); optional in `release.yaml`, so Authentik starts without them |
 | apps | `authentik/authentik-users` | `dunia-email`, `jolien-email` | The household users in Authentik's blueprint (`household.yaml`) | Optional in `release.yaml`; edit it by hand (below) to change an email or add a user, then restart the Authentik server and worker |
+| apps | `forgejo/forgejo-admin` | `username`, `password` | Forgejo's local admin; the mirror job makes its API token with it | `passwordMode: keepUpdated`: a changed password is applied at the next restart |
+| apps | `authentik/authentik-forgejo-oidc` and `forgejo/forgejo-oidc` | `client-secret`; `key` (client id `forgejo`), `secret` | Forgejo's OIDC login: Authentik's blueprint and Forgejo | `client-secret` and `secret` must hold the same value; optional in Authentik's `release.yaml` |
+| apps | `forgejo/forgejo-mirror` (optional) | `github-token` | The gickup mirror job (`docs/decisions.md` §5.21) | Classic GitHub token with `repo` and `read:org` (`docs/runbooks/forgejo.md`). Written by `gen-homelab-secrets.sh` only with `HOMELAB_GITHUB_MIRROR_TOKEN` |
 | apps | `kopia/kopia-repository` | `password` | Kopia repository encryption | The only key to the backups: keep an offline copy |
 | apps | `kopia/kopia-server` | `username`, `password`, `control-username`, `control-password` | Kopia server UI/API and control login | |
 | apps | `kopia/kopia-users` | one key `<user>_<host>` per device, e.g. `dunia_dunia-pc`, `arthur_arthur-pc` | Kopia client logins (`user@host`) | Add a key per device, see `kubernetes/apps/kopia/server.yaml` |
@@ -44,6 +47,9 @@ Certificate is issued.
 
 A missing `cloudflared-tunnel` leaves the two cloudflared pods in `ContainerCreating`. `apps` doesn't wait
 (`wait: false`), so nothing else is held up; the share links are simply not public yet.
+
+A missing `forgejo-mirror` fails each mirror run at its first step, with a message pointing to the runbook.
+Forgejo itself runs, but stays empty.
 
 ## Adding one
 

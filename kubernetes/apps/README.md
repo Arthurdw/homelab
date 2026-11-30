@@ -17,6 +17,11 @@ noVNC behind Authentik forward-auth (admins only). Its store logins are an optio
 behind Authentik forward-auth. Ollama has no Ingress; NetworkPolicies let only Traefik reach Open WebUI and only
 Open WebUI reach Ollama (`docs/runbooks/ollama.md`).
 
+`forgejo/` is Forgejo at `git.lab.ardw.be`, a read-only mirror of the owner's GitHub repositories (private ones
+behind an Authentik sign-in). `forgejo-mirror/` is the gickup CronJob that creates and syncs the mirrors. It is
+homelab-only, listed by `kubernetes/overlays/homelab/apps`, because only production has the GitHub token
+(`docs/runbooks/forgejo.md`).
+
 Secrets are SOPS-encrypted and created out-of-band (`docs/runbooks/secrets.md`).
 
 Recovery-critical app data (Immich DB + media, Audiobookshelf library) is in the backup matrix —

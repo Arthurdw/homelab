@@ -1,0 +1,12 @@
+---
+# Pod Security: Forgejo (rootless image) and the gickup job run non-root with every capability dropped, so
+# both fit `restricted`; `baseline` is enforced like the other app namespaces and `restricted` is
+# warned/audited.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: forgejo
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

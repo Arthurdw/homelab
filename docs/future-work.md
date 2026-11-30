@@ -30,12 +30,13 @@ To do once a target exists:
 **Blocked on:** a bot token. SMTP is the baseline path and stays (`docs/decisions.md` §5.1); Telegram is an
 added Alertmanager receiver.
 
-## Forgejo mirror and CI runner
+## Forgejo CI runner
 
-**Blocked on:** nothing since production went live (2026-10-22); it waits for the owner to start it, and for
-CPU headroom (the host runs at about 92%). Forgejo is a read-only mirror of GitHub (§5.4, §5.6). Its runner
-executes untrusted build jobs in Kata microVMs (§3.5); the Talos image already carries the `kata-containers`
-extension and the `kata` RuntimeClass exists.
+**Blocked on:** CPU headroom (the host runs at about 92%). The Forgejo mirror itself is in Git
+(`docs/decisions.md` §5.21, `docs/runbooks/forgejo.md`). It is a read-only mirror of GitHub (§5.6), so the
+runner would only build mirrored code. The runner would execute untrusted build jobs in Kata microVMs (§3.5);
+the Talos image already carries the `kata-containers` extension and the `kata` RuntimeClass exists. Also still
+open: an SSH Service for clones and a public route for the public repositories (§5.4).
 
 ## IPv6 for the RIPE Atlas probe
 

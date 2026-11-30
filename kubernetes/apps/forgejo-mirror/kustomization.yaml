@@ -1,0 +1,9 @@
+---
+# Opt-in: NOT listed in kubernetes/apps/kustomization.yaml. Only the homelab apps overlay references this directory,
+# because only the homelab cluster has the owner's GitHub token (docs/decisions.md §5.21, docs/runbooks/forgejo.md).
+# The lab runs Forgejo itself, empty.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - config.yaml
+  - cronjob.yaml

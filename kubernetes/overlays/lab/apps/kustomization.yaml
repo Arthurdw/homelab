@@ -20,6 +20,9 @@ resources:
   - authentik-immich-oidc.sops.yaml
   - authentik-audiobookshelf-oidc.sops.yaml
   - seafile-lab-trust.yaml
+  - forgejo-admin.sops.yaml
+  - authentik-forgejo-oidc.sops.yaml
+  - forgejo-oidc.sops.yaml
 patches:
   # Lab only: resolve auth.lab.ardw.be to Traefik and trust the internal CA for Seahub's OIDC calls.
   - target:

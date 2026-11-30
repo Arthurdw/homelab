@@ -11,6 +11,7 @@
 #   HOMELAB_AUTHENTIK_DUNIA_EMAIL, HOMELAB_AUTHENTIK_JOLIEN_EMAIL  household users' emails (authentik-users)
 #   HOMELAB_KOPIA_USERS           comma-separated <user>_<host> list, e.g. arthur_arthur-pc,dunia_dunia-pc
 #   HOMELAB_CLOUDFLARED_CREDENTIALS_FILE  optional: tunnel credentials JSON file -> cloudflared-tunnel
+#   HOMELAB_GITHUB_MIRROR_TOKEN   optional: GitHub classic PAT (repo, read:org) -> forgejo-mirror
 # Plaintext only exists in a private temp dir and is piped into sops; it is never written into the
 # repository and never printed. Refuses to run until .sops.yaml holds the production age recipient.
 #
@@ -32,7 +33,7 @@ for arg in "$@"; do
     --force) force=1 ;;
     --rotate-immutable) rotate_immutable=1 ;;
     --dry-run) dry=1 ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) die "unknown argument: $arg" ;;
   esac
 done
@@ -155,6 +156,7 @@ oidc_pair() {
 }
 oidc_pair apps/authentik-seafile-oidc apps/seafile-oidc
 oidc_pair apps/authentik-grafana-oidc infrastructure/grafana-oidc
+oidc_pair apps/authentik-forgejo-oidc apps/forgejo-oidc
 
 log "homelab secrets -> kubernetes/overlays/homelab"
 
@@ -201,6 +203,18 @@ secret apps authentik authentik-audiobookshelf-oidc client-secret=@rand:48
 # Proxmox and Technitium likewise keep theirs in their own configuration (pasted once, docs/runbooks/sso.md).
 secret apps authentik authentik-proxmox-oidc client-secret=@rand:48
 secret apps authentik authentik-technitium-oidc client-secret=@rand:48
+# Forgejo (kubernetes/apps/forgejo): the local admin, which the mirror job also mints its API token for, and the
+# OIDC client of its Authentik login, the SAME value in both namespaces (checked above). forgejo-oidc holds the
+# client id too: the chart reads both keys from the one Secret.
+secret apps forgejo forgejo-admin username=forgejo-admin password=@rand
+forgejo_oidc="$(rand 48)"
+secret apps authentik authentik-forgejo-oidc client-secret="$forgejo_oidc"
+secret apps forgejo forgejo-oidc key=forgejo secret="$forgejo_oidc"
+# The mirror job's GitHub token (kubernetes/apps/forgejo-mirror, docs/runbooks/forgejo.md). Opt-in: only with
+# HOMELAB_GITHUB_MIRROR_TOKEN, a classic PAT with `repo` and `read:org`.
+if [ -n "${HOMELAB_GITHUB_MIRROR_TOKEN:-}" ]; then
+  secret apps forgejo forgejo-mirror github-token="$HOMELAB_GITHUB_MIRROR_TOKEN"
+fi
 # Emails of the household users that household.yaml in kubernetes/apps/authentik/blueprints.yaml declares.
 if will_write apps authentik-users; then
   ask HOMELAB_AUTHENTIK_DUNIA_EMAIL "dunia's email (Authentik)" visible

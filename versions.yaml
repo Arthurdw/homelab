@@ -92,6 +92,10 @@ helm_charts:
   # Descheduler CronJob (kubernetes/infrastructure/descheduler): rebalances pods after a worker returns.
   # renovate: datasource=helm depName=descheduler registryUrl=https://kubernetes-sigs.github.io/descheduler
   descheduler: "0.37.0"           # https://kubernetes-sigs.github.io/descheduler (released 2026-10-04)
+  # Forgejo, the GitHub mirror at git.lab.ardw.be (kubernetes/apps/forgejo; docs/decisions.md §5.21).
+  # Chart digest sha256:420f4ece79befff4c7b58afff86eda5632eede333a583571f274ddad409c6eb8.
+  # renovate: datasource=docker depName=code.forgejo.org/forgejo-helm/forgejo
+  forgejo: "17.3.3"              # oci://code.forgejo.org/forgejo-helm/forgejo (appVersion 15.0.12)
 
 app_images:
   # Container images pinned in kubernetes/apps/** (not Helm charts). Pinned by tag@digest where the
@@ -152,9 +156,18 @@ app_images:
   # Prometheus data-dir chown initContainer (kubernetes/infrastructure/monitoring/release.yaml)
   # renovate: datasource=docker depName=docker.io/library/busybox
   busybox: "docker.io/library/busybox:1.38@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"
-  # Technitium zone-bootstrap CronJob (kubernetes/infrastructure/technitium/bootstrap-zone.yaml)
+  # Technitium zone-bootstrap CronJob (kubernetes/infrastructure/technitium/bootstrap-zone.yaml) and the token
+  # step of the Forgejo mirror CronJob (kubernetes/apps/forgejo-mirror/cronjob.yaml)
   # renovate: datasource=docker depName=curlimages/curl
   curl: "curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93"
+  # Forgejo itself (kubernetes/apps/forgejo/release.yaml): the chart pulls `<tag>-rootless`; the tag is pinned
+  # there, without a digest, like the other HelmRelease image tags.
+  # renovate: datasource=docker depName=code.forgejo.org/forgejo/forgejo
+  forgejo_image: "15.0.12"
+  # GitHub -> Forgejo mirror job (kubernetes/apps/forgejo-mirror, homelab overlay only; docs/decisions.md §5.21).
+  # Community tool; it reads the GitHub token, so its updates are reviewed by hand (renovate.json5).
+  # renovate: datasource=docker depName=docker.io/buddyspencer/gickup
+  gickup: "docker.io/buddyspencer/gickup:0.10.47@sha256:a0307e9c131b45b0d2039417f291b7ef44580d9d9e303bb5a6083aaf82691044"
 
 ci_tools:
   # renovate: datasource=github-releases depName=terraform-linters/tflint extractVersion=^v(?<version>.+)$

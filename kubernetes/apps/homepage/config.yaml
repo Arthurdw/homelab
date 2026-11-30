@@ -111,6 +111,12 @@ data:
             icon: mdi-gift
             namespace: free-games-claimer
             app: free-games-claimer
+        - Forgejo:
+            href: https://git.lab.ardw.be/
+            description: Mirror of the GitHub repositories
+            icon: forgejo.png
+            namespace: forgejo
+            app: forgejo
         - DNS:
             href: https://dns.lab.ardw.be/
             description: Technitium DNS

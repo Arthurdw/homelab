@@ -1,0 +1,157 @@
+---
+# Forgejo — read-only mirror of the owner's GitHub repositories (docs/decisions.md §5.6, §5.21).
+#   Chart:  oci://code.forgejo.org/forgejo-helm/forgejo 17.3.3 (appVersion 15.0.12)
+#   Runbook: docs/runbooks/forgejo.md
+#
+# The repositories are Forgejo *pull mirrors*: Forgejo fetches each one from GitHub on its own schedule. The
+# gickup CronJob in kubernetes/apps/forgejo-mirror (homelab only) only creates the mirrors for new GitHub
+# repositories and nudges the existing ones; it never pushes. GitHub stays canonical.
+#
+# Storage (decisions.md §4.3, §4.6): SQLite, the git repositories, the search indexes and the queues all
+# live in the one PVC on `local-path`, the node SSD. Nothing here is backed up: every repository is a copy
+# of GitHub and the gickup job recreates them all on an empty volume (runbook §"Rebuild").
+#
+# Node: the PVC binds where the pod first runs, and `local-path` volumes never move. `talos-wk-1` carries
+# most of the local-path claims already, so the pod is pinned to `talos-wk-2` (decisions.md §3.6).
+#
+# EXPOSURE: the web UI and git over HTTPS through Traefik at git.lab.ardw.be, LAN and Tailscale only. No
+# Cloudflare route yet (decisions.md §5.4 amendment) and no SSH Service: the built-in SSH server listens
+# inside the pod only.
+#
+# Sign-in: Authentik (OIDC, blueprints.yaml forgejo.yaml), `authentik Admins` only, and those users are
+# Forgejo site admins. Anonymous visitors see public mirrors only; private ones need a sign-in.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo
+  namespace: forgejo
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: forgejo
+    namespace: flux-system
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  values:
+    image:
+      # The chart appends `-rootless` (image.rootless: true, the default): the image runs as UID 1000.
+      # renovate: datasource=docker depName=code.forgejo.org/forgejo/forgejo
+      # Tag only, like the other HelmReleases: Renovate bumps `tag` and could not keep a separate digest in step.
+      tag: "15.0.12"
+      pullPolicy: IfNotPresent
+
+    # Recreate (the chart default): SQLite and a ReadWriteOnce volume allow one pod at a time.
+    strategy:
+      type: Recreate
+
+    podSecurityContext:
+      fsGroup: 1000
+      fsGroupChangePolicy: OnRootMismatch
+      seccompProfile:
+        type: RuntimeDefault
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+
+    nodeSelector:
+      kubernetes.io/hostname: talos-wk-2
+
+    resources:
+      requests:
+        cpu: 100m
+        memory: 384Mi
+      limits:
+        cpu: "1"
+        memory: 2Gi
+
+    persistence:
+      enabled: true
+      storageClass: local-path
+      # ~8 GB on GitHub today (2026-11-30, 230 repositories); room to grow.
+      size: 30Gi
+
+    ingress:
+      enabled: true
+      className: traefik
+      hosts:
+        # Internal zone (decisions.md §5.7); the Technitium wildcard already points it at Traefik.
+        - host: git.lab.ardw.be
+          paths:
+            - path: /
+              pathType: Prefix
+      # No secretName: Traefik serves the default TLSStore wildcard *.lab.ardw.be (decisions.md §5.7).
+      tls:
+        - hosts:
+            - git.lab.ardw.be
+
+    gitea:
+      admin:
+        # Local break-glass admin; also the account the gickup job mints its API token for. Keys: username,
+        # password (overlays/<cluster>/apps/forgejo-admin.sops.yaml). keepUpdated: a changed Secret resets it.
+        existingSecret: forgejo-admin
+        email: forgejo-admin@lab.ardw.be
+        passwordMode: keepUpdated
+
+      oauth:
+        # The chart runs `forgejo admin auth add-oauth`/`update-oauth` with these flags at every start.
+        # existingSecret keys: key (client id), secret (client secret).
+        - name: authentik
+          provider: openidConnect
+          existingSecret: forgejo-oidc
+          autoDiscoverUrl: https://auth.lab.ardw.be/application/o/forgejo/.well-known/openid-configuration
+          scopes: email profile
+          groupClaimName: groups
+          adminGroup: authentik Admins
+
+      config:
+        APP_NAME: Forgejo mirror
+        server:
+          ROOT_URL: https://git.lab.ardw.be/
+          # No SSH Service yet; keep the clone box on HTTPS.
+          DISABLE_SSH: true
+          LANDING_PAGE: explore
+          OFFLINE_MODE: true
+        service:
+          # Accounts come from Authentik only; nobody registers a local account.
+          DISABLE_REGISTRATION: false
+          ALLOW_ONLY_EXTERNAL_REGISTRATION: true
+          SHOW_REGISTRATION_BUTTON: false
+          # Anonymous reads of the public mirrors and public orgs.
+          REQUIRE_SIGNIN_VIEW: false
+          DEFAULT_KEEP_EMAIL_PRIVATE: true
+          ENABLE_NOTIFY_MAIL: false
+        openid:
+          ENABLE_OPENID_SIGNIN: false
+          ENABLE_OPENID_SIGNUP: false
+        oauth2_client:
+          ENABLE_AUTO_REGISTRATION: true
+          # preferred_username from Authentik becomes the Forgejo user name.
+          USERNAME: nickname
+          ACCOUNT_LINKING: login
+          UPDATE_AVATAR: false
+        repository:
+          # Mirrors are read-only; nobody creates repositories here by hand.
+          DISABLE_STARS: true
+          DEFAULT_PRIVATE: private
+        mirror:
+          ENABLED: true
+          # gickup sets each mirror's own interval (forgejo-mirror/config.yaml); this is the floor.
+          MIN_INTERVAL: 30m
+          DEFAULT_INTERVAL: 2h
+        log:
+          LEVEL: Info
+          MODE: console
+        metrics:
+          ENABLED: false

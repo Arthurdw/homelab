@@ -471,6 +471,11 @@ So `git clone git@git.lab.ardw.be:arthur/repo.git` **does** work over the LAN an
 key. It does **not** work as a plain public endpoint from an arbitrary machine; a public IP + port-forward +
 DMZ is explicitly rejected (§5.2).
 
+*Amended 2026-11-30 (§5.21):* the mirror holds private repositories too, and they stay private: they need an
+Authentik sign-in, and anonymous readers see the public ones only. For now it is reached over the LAN and
+Tailscale through Traefik, over HTTPS only. There is no cloudflared route and no SSH Service yet; both of those
+transports above are still the plan.
+
 ### 5.5 — Offsite backup target — *deferred*
 
 To be purchased or built. Until it exists, the backup design stays target-agnostic (encrypted, versioned,
@@ -862,6 +867,38 @@ not `infrastructure` and everything after it. The lab is kind, which has no Talo
 
 **Not covered:** OpenTofu still runs by hand (`infrastructure/README.md`), and PostgreSQL majors still need the
 manual dump and restore.
+
+### 5.21 — Forgejo mirrors every GitHub repository with gickup; private stays private, LAN and Tailscale only — *decided 2026-11-30*
+
+**What:** Forgejo at `git.lab.ardw.be` (`kubernetes/apps/forgejo`) holds a pull mirror of every repository the
+owner can read on GitHub. That covers the owner's own repositories and their organisations, except neuralteq,
+NT-Fund and tao-validator, which are left out by the owner's choice. The list is in
+`kubernetes/apps/forgejo-mirror/config.yaml`. Runbook: `docs/runbooks/forgejo.md`.
+
+**How:** a gickup CronJob (homelab only) runs every 6 hours. It creates a Forgejo mirror for each new GitHub
+repository and triggers a sync on the existing ones. Forgejo also syncs each mirror itself every 2 hours. gickup
+was chosen over a script of our own because it already maps owners to Forgejo organisations and keeps the
+GitHub visibility. Its API token for Forgejo is made fresh for every run from the local admin login, so no
+Forgejo token is stored.
+
+**Visibility follows GitHub:** anonymous visitors see the public repositories. Private ones need an Authentik
+sign-in, and only `authentik Admins` can sign in (they are Forgejo site admins). Local registration is off.
+
+**Exposure:** HTTPS through Traefik on the LAN and over Tailscale. There is no Cloudflare route, and SSH is
+off. That amends §5.4: a public route would now have to exclude the private repositories first.
+
+**Storage:** one `local-path` volume (SQLite and the repositories, about 8 GB today), pinned to `talos-wk-2`
+because `talos-wk-1` already carries most `local-path` claims (§3.6). **Not backed up:** every repository is a
+copy of GitHub, and the job rebuilds them on an empty volume.
+
+**Accepted risks:**
+
+- **The token can write.** The GitHub token is a classic token with `repo` and `read:org`. Fine-grained tokens
+  cover one owner each, and this mirror spans many. `repo` can also push, and Forgejo keeps the token with every
+  mirror. Mitigations: admin-only sign-in, no public route, and an expiry on the token.
+- **Name collisions.** An Authentik user name that matches a mirrored GitHub owner can't sign in.
+
+**Not done:** Actions and runners (`docs/future-work.md`), an SSH Service, wikis and issues, LFS.
 
 ## 6. Findings that changed the plan
 

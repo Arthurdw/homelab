@@ -259,8 +259,9 @@ cluster on **2026-10-22**.
 - [x] Public share links (decisions §5.13): Seafile at `files.ardw.be` and Immich through immich-public-proxy at
       `photos.ardw.be`, via a Cloudflare Tunnel with a path allowlist *(live 2026-10-22, reviewed and confirmed
       working by the owner; cloudflared runs 2 replicas. Runbook: `docs/runbooks/public-shares.md`)*
-- [ ] Forgejo mirror *(unblocked now that production is live; not started, `docs/future-work.md`; decisions
-      §5.4, §5.6)*
+- [ ] Forgejo mirror (decisions §5.21) at `git.lab.ardw.be`, every GitHub repository except three orgs, LAN and
+      Tailscale only *(manifests in Git; the GitHub token and the first run are the owner's.
+      Runbook: `docs/runbooks/forgejo.md`. The CI runner stays in `docs/future-work.md`)*
 - [ ] Immich machine learning on the Tesla P4 *(the CUDA image, the `nvidia` RuntimeClass and the device plugin
       are in the repo. talos-wk-1 runs the LTS NVIDIA extensions but doesn't have the `nvidia.com/gpu.present`
       label or the GPU taint yet, so the device plugin schedules no pod and the GPU pod can't start. The

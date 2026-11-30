@@ -1,0 +1,59 @@
+---
+# gickup configuration (github.com/cooperspencer/gickup). One run lists every repository the GitHub token can
+# see, keeps those whose owner is in `includeorgs`, and for each one either creates a Forgejo pull mirror (migrate
+# API, mirror: true) or, when the mirror exists, asks Forgejo to sync it now. Forgejo also syncs every mirror on
+# its own every `mirrorinterval`. gickup never pushes anywhere.
+#
+# Owners: the owner's personal account and every organisation, except neuralteq, NT-Fund and tao-validator, which
+# the owner keeps out of the mirror. Repositories other people merely share with the owner (collaborator access)
+# are left out as well, since their owners are not listed. The names are case-sensitive GitHub logins. A new
+# organisation is mirrored only once it is added here.
+#
+# Each owner becomes a Forgejo organisation of the same name (createorg), public so anonymous visitors see the
+# public mirrors in it. A repository keeps its GitHub visibility: private stays private (decisions.md §5.21).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gickup-config
+  namespace: forgejo
+  labels:
+    app.kubernetes.io/name: gickup
+    app.kubernetes.io/part-of: forgejo
+data:
+  conf.yml: |
+    source:
+      github:
+        - token_file: /secrets/github/github-token
+          includeorgs:
+            - Arthurdw
+            - A-Line-Services
+            - XilerNet
+            - XilerDeprecated
+            - CasaMateOrg
+            - GIP-Loeka-Arthur
+            - Pincer-org
+            - GO-PC-Build
+            - BitCheckMe
+            - surfbabe
+            - Ares-Labs
+            - SwiftFit
+            - hecate-team
+            - 609sqn
+            - FitFast
+            - coral-lang
+            - sitesync-be
+          # Forks and archived repositories are mirrored too; wikis and issues are not.
+          wiki: false
+          issues: false
+    destination:
+      gitea:
+        - url: http://forgejo-http.forgejo.svc.cluster.local:3000
+          # Minted fresh by the job's init container (cronjob.yaml).
+          token_file: /work/forgejo-token
+          createorg: true
+          visibility:
+            organizations: public
+          mirror:
+            # Go duration in Forgejo's own spelling ("2h0m0s", not "2h"): gickup compares it as a string and
+            # otherwise rewrites every mirror's interval on every run instead of syncing it.
+            mirrorinterval: 2h0m0s

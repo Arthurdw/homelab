@@ -11,6 +11,9 @@ resources:
   - ../../../apps/cloudflared
   # RIPE Atlas software probe, homelab only: the lab must never run the registered probe key (docs/decisions.md §5.19).
   - ../../../apps/ripe-atlas
+  # The job that mirrors the owner's GitHub repositories into Forgejo, homelab only: the lab has no GitHub token
+  # (docs/decisions.md §5.21). Its Secret, forgejo-mirror.sops.yaml, is added here by the owner (docs/runbooks/forgejo.md).
+  - ../../../apps/forgejo-mirror
   - immich-db.sops.yaml
   - authentik-credentials.sops.yaml
   - authentik-smtp.sops.yaml
@@ -31,3 +34,6 @@ resources:
   - cloudflared-tunnel.sops.yaml
   - authentik-users.sops.yaml
   - ripe-atlas-probe-key.sops.yaml
+  - forgejo-admin.sops.yaml
+  - authentik-forgejo-oidc.sops.yaml
+  - forgejo-oidc.sops.yaml

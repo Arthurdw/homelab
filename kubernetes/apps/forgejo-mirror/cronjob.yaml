@@ -1,0 +1,163 @@
+---
+# Mirrors the owner's GitHub repositories into Forgejo (config.yaml; docs/runbooks/forgejo.md).
+#
+# The init container mints a short-lived Forgejo API token for the local admin (Secret forgejo-admin) with basic
+# auth: it deletes the previous run's `gickup` token and creates a new one, so no long-lived Forgejo token sits in
+# Git or in a Secret. gickup then reads it from the shared emptyDir. The GitHub token comes from the Secret
+# forgejo-mirror (key github-token, a classic PAT with `repo` and `read:org`); Forgejo also stores it with every
+# mirror it creates, so it can fetch the private ones later (decisions.md §5.21).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: forgejo-mirror
+  namespace: forgejo
+  labels:
+    app.kubernetes.io/name: gickup
+    app.kubernetes.io/part-of: forgejo
+spec:
+  # Every 6 hours at :23 (cluster time is UTC). New GitHub repositories appear in Forgejo within 6 hours; existing
+  # mirrors also sync on Forgejo's own 2-hour interval.
+  schedule: "23 */6 * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      # The first run migrates every repository (~8 GB); later runs only nudge the mirrors.
+      activeDeadlineSeconds: 10800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: gickup
+            app.kubernetes.io/part-of: forgejo
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: forgejo-token
+              image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+              args:
+                - |
+                  set -eu
+                  # Optional volume: say why when the owner has not added the GitHub token yet.
+                  [ -s /secrets/github/github-token ] || {
+                    echo "Secret forgejo-mirror (github-token) is missing: docs/runbooks/forgejo.md" >&2
+                    exit 1
+                  }
+                  api="http://forgejo-http.forgejo.svc.cluster.local:3000/api/v1"
+                  user="$(cat /secrets/admin/username)"
+                  # Credentials go through a netrc file, never the command line (visible in /proc).
+                  umask 077
+                  printf 'machine forgejo-http.forgejo.svc.cluster.local login %s password %s\n' \
+                    "$user" "$(cat /secrets/admin/password)" > /work/netrc
+                  # Wait for Forgejo (the job may start while it restarts).
+                  i=0
+                  until curl -fsS -o /dev/null "$${api}/version"; do
+                    i=$((i + 1))
+                    [ "$i" -ge 30 ] && { echo "Forgejo not reachable" >&2; exit 1; }
+                    sleep 10
+                  done
+                  # The previous run's token; 404 when there is none.
+                  curl -sS -o /dev/null --netrc-file /work/netrc -X DELETE "$${api}/users/$${user}/tokens/gickup"
+                  curl -fsS --netrc-file /work/netrc -H 'Content-Type: application/json' \
+                    -d '{"name":"gickup","scopes":["read:user","write:organization","write:repository"]}' \
+                    "$${api}/users/$${user}/tokens" > /work/token.json
+                  sed -n 's/.*"sha1":"\([^"]*\)".*/\1/p' /work/token.json > /work/forgejo-token
+                  rm -f /work/token.json /work/netrc
+                  test -s /work/forgejo-token || { echo "no token in the response" >&2; exit 1; }
+                  echo "minted the gickup token"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: admin
+                  mountPath: /secrets/admin
+                  readOnly: true
+                - name: github
+                  mountPath: /secrets/github
+                  readOnly: true
+          containers:
+            - name: gickup
+              # renovate: datasource=docker depName=docker.io/buddyspencer/gickup
+              image: docker.io/buddyspencer/gickup:0.10.47@sha256:a0307e9c131b45b0d2039417f291b7ef44580d9d9e303bb5a6083aaf82691044
+              imagePullPolicy: IfNotPresent
+              # No `cron` in the config: gickup runs once and exits.
+              args:
+                - /config/conf.yml
+              env:
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+                  readOnly: true
+                - name: github
+                  mountPath: /secrets/github
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: config
+              configMap:
+                name: gickup-config
+            - name: work
+              emptyDir:
+                medium: Memory
+                sizeLimit: 1Mi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi
+            - name: admin
+              secret:
+                secretName: forgejo-admin
+                items:
+                  - key: username
+                    path: username
+                  - key: password
+                    path: password
+            - name: github
+              secret:
+                secretName: forgejo-mirror
+                # Added by the owner (HOMELAB_GITHUB_MIRROR_TOKEN); until then the init container fails clearly.
+                optional: true
+                items:
+                  - key: github-token
+                    path: github-token

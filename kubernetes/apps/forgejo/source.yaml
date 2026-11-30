@@ -1,0 +1,13 @@
+---
+# Forgejo publishes its chart as an OCI artifact on code.forgejo.org.
+# Chart digest sha256:420f4ece79befff4c7b58afff86eda5632eede333a583571f274ddad409c6eb8 (17.3.3).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: forgejo
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://code.forgejo.org/forgejo-helm/forgejo
+  ref:
+    tag: 17.3.3

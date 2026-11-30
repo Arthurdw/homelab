@@ -122,6 +122,12 @@ secret apps authentik authentik-audiobookshelf-oidc client-secret=@rand:48
 # Proxmox and Technitium likewise keep theirs in their own configuration (pasted once, docs/runbooks/sso.md).
 secret apps authentik authentik-proxmox-oidc client-secret=@rand:48
 secret apps authentik authentik-technitium-oidc client-secret=@rand:48
+# Forgejo (kubernetes/apps/forgejo): the local admin and its OIDC client, the SAME value in both namespaces. The
+# lab has no GitHub token and no mirror job, so its Forgejo stays empty.
+secret apps forgejo forgejo-admin username=forgejo-admin password=@rand
+forgejo_oidc="$(rand 48)"
+secret apps authentik authentik-forgejo-oidc client-secret="$forgejo_oidc"
+secret apps forgejo forgejo-oidc key=forgejo secret="$forgejo_oidc"
 # Household users' emails (household.yaml in the Authentik blueprints); the lab never mails them.
 secret apps authentik authentik-users dunia-email=dunia@lab.ardw.be jolien-email=jolien@lab.ardw.be
 # Kopia repository server (kubernetes/apps/kopia). The repository password is the only key to the

@@ -110,6 +110,13 @@ spec:
               name: authentik-technitium-oidc
               key: client-secret
               optional: true
+        # Optional too: the lab overlay and a fresh homelab start without it (docs/runbooks/forgejo.md).
+        - name: AUTHENTIK_FORGEJO_OIDC_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: authentik-forgejo-oidc
+              key: client-secret
+              optional: true
         # Household users' emails, read by blueprints.yaml (household.yaml). Optional as well: without the
         # Secret the users exist without an email. A changed Secret needs a restart of the server and worker.
         - name: AUTHENTIK_USER_DUNIA_EMAIL

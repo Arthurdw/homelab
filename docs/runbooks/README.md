@@ -20,6 +20,7 @@ the system was built.
 - `break-glass.md` — access by IP and local credentials when DNS, SSO, Traefik or MetalLB are down.
 - `household-backups.md` — Time Machine for the Mac, Kopia for Windows and Linux, Seafile client.
 - `public-shares.md` — Seafile and Immich share links through the Cloudflare Tunnel: setup, outside checks, rollback.
+- `forgejo.md` — the GitHub mirror at `git.lab.ardw.be`: the GitHub token, the first run, adding an org, rebuild.
 - `ripe-atlas.md` — the RIPE Atlas software probe: going live, checking its isolation, key rotation, removal.
 - `phase-reports/` — historical build reports: `phase-01-10-scaffold.md`, `phase-lab-virt-2026-10-20.md`.
 - `../disaster-recovery.md` — recovery after losing part or all of the homelab.

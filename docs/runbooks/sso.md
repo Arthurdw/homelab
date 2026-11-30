@@ -13,6 +13,7 @@ failed blueprint without a change, click **Apply** on it.
 |---|---|---|
 | Seafile | OIDC, client `seafile` | Git: `kubernetes/apps/seafile/seafile.yaml` (`OAUTH_*`) |
 | Grafana | OIDC, client `grafana` | Git: `kubernetes/infrastructure/monitoring/release.yaml` (`grafana.ini`) |
+| Forgejo | OIDC, client `forgejo` (admins only) | Git: `kubernetes/apps/forgejo/release.yaml` (`gitea.oauth`) |
 | Immich | OIDC, client `immich` | Immich's admin UI, once (below) |
 | Audiobookshelf | OIDC, client `audiobookshelf` | `just audiobookshelf-oauth`, once (below) |
 | Proxmox | OIDC, client `proxmox` (realm `authentik`) | Proxmox, once with `pveum` (below) |
@@ -282,7 +283,7 @@ delete its entries from `blueprints.yaml` (and the env var in `release.yaml`, th
 - Lab: Grafana talks to `auth.lab.ardw.be` server-side (token, userinfo). Like Seafile
   (`kubernetes/overlays/lab/apps/seafile-lab-trust.yaml`), that needs the name to resolve inside the cluster and
   the lab's internal CA to be trusted; until then, Grafana's OIDC login fails in the lab and the local admin
-  login still works. Immich and Audiobookshelf have the same server-side calls.
+  login still works. Immich, Audiobookshelf and Forgejo have the same server-side calls.
 - Rotate a client secret by following `secrets.md` (add/rotate). The gen scripts' `--force` regenerates every
   non-immutable Secret, not one pair. After a rotation re-run `just audiobookshelf-oauth` / `just technitium-sso` and paste the new value into Immich; Grafana and
   Seafile read theirs from their own Secret, which must get the same value as Authentik's.
