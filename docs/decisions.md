@@ -472,9 +472,11 @@ key. It does **not** work as a plain public endpoint from an arbitrary machine; 
 DMZ is explicitly rejected (§5.2).
 
 *Amended 2026-11-30 (§5.21):* the mirror holds private repositories too, and they stay private: they need an
-Authentik sign-in, and anonymous readers see the public ones only. For now it is reached over the LAN and
-Tailscale through Traefik, over HTTPS only. There is no cloudflared route and no SSH Service yet; both of those
-transports above are still the plan.
+Authentik sign-in, and anonymous readers see the public ones only. It is reached over the LAN and Tailscale
+through Traefik, over HTTPS and over SSH. SSH is a Traefik TCP entrypoint on port 22 of the same VIP, routed to
+Forgejo's built-in SSH server, so `git@git.lab.ardw.be:<owner>/<repo>.git` works as the table says. Port 22 on
+that VIP now belongs to Forgejo: plain SSH has no host name to route on, so no other app can share it. There is
+no cloudflared route yet.
 
 ### 5.5 — Offsite backup target — *deferred*
 
@@ -884,8 +886,9 @@ Forgejo token is stored.
 **Visibility follows GitHub:** anonymous visitors see the public repositories. Private ones need an Authentik
 sign-in, and only `authentik Admins` can sign in (they are Forgejo site admins). Local registration is off.
 
-**Exposure:** HTTPS through Traefik on the LAN and over Tailscale. There is no Cloudflare route, and SSH is
-off. That amends §5.4: a public route would now have to exclude the private repositories first.
+**Exposure:** HTTPS and SSH through Traefik on the LAN and over Tailscale (SSH on port 22 of the Traefik VIP,
+§5.4). There is no Cloudflare route. That amends §5.4: a public route would now have to exclude the private
+repositories first.
 
 **Storage:** one `local-path` volume (SQLite and the repositories, about 8 GB today), pinned to `talos-wk-2`
 because `talos-wk-1` already carries most `local-path` claims (§3.6). **Not backed up:** every repository is a
@@ -898,7 +901,7 @@ copy of GitHub, and the job rebuilds them on an empty volume.
   mirror. Mitigations: admin-only sign-in, no public route, and an expiry on the token.
 - **Name collisions.** An Authentik user name that matches a mirrored GitHub owner can't sign in.
 
-**Not done:** Actions and runners (`docs/future-work.md`), an SSH Service, wikis and issues, LFS.
+**Not done:** Actions and runners (`docs/future-work.md`), wikis and issues, LFS.
 
 ## 6. Findings that changed the plan
 

@@ -57,8 +57,11 @@ spec:
       annotations:
         metallb.io/loadBalancerIPs: ${TRAEFIK_LB_IP}
     ports:
+      # web and websecure are the default entrypoints (asDefault). Without that, every Ingress router would
+      # also attach to the TCP-only `ssh` entrypoint below.
       # Plain HTTP only ever answers with a permanent redirect to HTTPS (websecure, :443).
       web:
+        asDefault: true
         http:
           redirections:
             entryPoint:
@@ -71,9 +74,24 @@ spec:
       # could then hold a connection open forever; 30m still bounds that. writeTimeout (0) and idleTimeout (180s)
       # stay at their defaults. decisions.md §5.12.
       websecure:
+        asDefault: true
         transport:
           respondingTimeouts:
             readTimeout: 30m
+      # Git over SSH for Forgejo (git@git.lab.ardw.be, decisions.md §5.4). Port 22 on the same VIP, so the
+      # *.lab.ardw.be wildcard already covers it. Plain SSH carries no host name (no SNI), so this entrypoint can
+      # only ever route to ONE backend: the IngressRouteTCP in apps/forgejo/ssh-route.yaml sends all of it to
+      # Forgejo's built-in SSH server. The pod listens on 2222 (non-root). readTimeout 0: a large clone or fetch
+      # can run well past Traefik v3's 60s default; Forgejo's SSH server applies its own timeouts.
+      ssh:
+        port: 2222
+        exposedPort: 22
+        protocol: TCP
+        expose:
+          default: true
+        transport:
+          respondingTimeouts:
+            readTimeout: 0
       # Dashboard entrypoint (8080): kept OFF the LoadBalancer Service (chart default, restated so it
       # cannot drift). See `api` below.
       traefik:

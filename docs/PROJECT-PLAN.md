@@ -260,7 +260,7 @@ cluster on **2026-10-22**.
       `photos.ardw.be`, via a Cloudflare Tunnel with a path allowlist *(live 2026-10-22, reviewed and confirmed
       working by the owner; cloudflared runs 2 replicas. Runbook: `docs/runbooks/public-shares.md`)*
 - [ ] Forgejo mirror (decisions §5.21) at `git.lab.ardw.be`, every GitHub repository except three orgs, LAN and
-      Tailscale only *(manifests in Git; the GitHub token and the first run are the owner's.
+      Tailscale only, clones over HTTPS and SSH *(manifests in Git; the GitHub token and the first run are the owner's.
       Runbook: `docs/runbooks/forgejo.md`. The CI runner stays in `docs/future-work.md`)*
 - [ ] Immich machine learning on the Tesla P4 *(the CUDA image, the `nvidia` RuntimeClass and the device plugin
       are in the repo. talos-wk-1 runs the LTS NVIDIA extensions but doesn't have the `nvidia.com/gpu.present`

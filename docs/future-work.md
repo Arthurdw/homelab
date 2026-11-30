@@ -36,7 +36,7 @@ added Alertmanager receiver.
 (`docs/decisions.md` §5.21, `docs/runbooks/forgejo.md`). It is a read-only mirror of GitHub (§5.6), so the
 runner would only build mirrored code. The runner would execute untrusted build jobs in Kata microVMs (§3.5);
 the Talos image already carries the `kata-containers` extension and the `kata` RuntimeClass exists. Also still
-open: an SSH Service for clones and a public route for the public repositories (§5.4).
+open: a public route for the public repositories (§5.4).
 
 ## IPv6 for the RIPE Atlas probe
 

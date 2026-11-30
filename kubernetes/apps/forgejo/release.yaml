@@ -14,9 +14,11 @@
 # Node: the PVC binds where the pod first runs, and `local-path` volumes never move. `talos-wk-1` carries
 # most of the local-path claims already, so the pod is pinned to `talos-wk-2` (decisions.md §3.6).
 #
-# EXPOSURE: the web UI and git over HTTPS through Traefik at git.lab.ardw.be, LAN and Tailscale only. No
-# Cloudflare route yet (decisions.md §5.4 amendment) and no SSH Service: the built-in SSH server listens
-# inside the pod only.
+# EXPOSURE: LAN and Tailscale only, no Cloudflare route yet (decisions.md §5.4 amendment).
+#   - The web UI and git over HTTPS through Traefik at git.lab.ardw.be.
+#   - Git over SSH (git@git.lab.ardw.be:<owner>/<repo>.git): Traefik's `ssh` entrypoint (:22 on the same VIP)
+#     -> IngressRouteTCP (ssh-route.yaml) -> the chart's ClusterIP Service forgejo-ssh (22) -> the built-in
+#     SSH server in the pod (2222, rootless). Its host key lives on the PVC, so it survives restarts.
 #
 # Sign-in: Authentik (OIDC, blueprints.yaml forgejo.yaml), `authentik Admins` only, and those users are
 # Forgejo site admins. Anonymous visitors see public mirrors only; private ones need a sign-in.
@@ -119,8 +121,13 @@ spec:
         APP_NAME: Forgejo mirror
         server:
           ROOT_URL: https://git.lab.ardw.be/
-          # No SSH Service yet; keep the clone box on HTTPS.
-          DISABLE_SSH: true
+          # Built-in SSH server (the rootless image's default). SSH_PORT is what the clone URLs show (Traefik's
+          # :22); SSH_LISTEN_PORT is the pod port behind the Service forgejo-ssh (chart default, 22 -> 2222).
+          DISABLE_SSH: false
+          START_SSH_SERVER: true
+          SSH_DOMAIN: git.lab.ardw.be
+          SSH_PORT: 22
+          SSH_LISTEN_PORT: 2222
           LANDING_PAGE: explore
           OFFLINE_MODE: true
         service:

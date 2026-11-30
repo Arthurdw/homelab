@@ -25,10 +25,13 @@ Manifests:
   - Public repositories can be read without signing in, on the LAN and over Tailscale.
   - Private ones need an Authentik sign-in.
   - Only `authentik Admins` can sign in, and they are Forgejo site admins.
-- **Clones are HTTPS only.**
-  - Clone with `git clone https://git.lab.ardw.be/<owner>/<repo>.git`. For a private repository, git asks for a
+- **Clone over SSH or HTTPS.**
+  - SSH: `git clone git@git.lab.ardw.be:<owner>/<repo>.git`. It needs your public key in Forgejo (see *Day to
+    day*). Port 22 on the Traefik VIP goes to Forgejo's built-in SSH server (§5.4).
+  - HTTPS: `git clone https://git.lab.ardw.be/<owner>/<repo>.git`. For a private repository, git asks for a
     Forgejo access token (see below).
-  - There is no SSH Service yet (§5.4).
+  - `<owner>` is the GitHub owner with its exact case, for example `Arthurdw`.
+  - Both are read-only: every repository is a mirror, so a push is refused.
 
 ## Pre-checks
 
@@ -80,6 +83,9 @@ Manifests:
 - Sign in with Authentik: the private repositories appear, and *Site administration* is available.
 - A repository's *Settings → Mirror settings* shows *Last update* within the last 2 hours.
 - `kubectl --context homelab -n forgejo get jobs` shows the scheduled runs as `Complete`.
+- `kubectl --context homelab -n traefik get svc traefik` lists `22:…/TCP`.
+- With your key added: `ssh -T git@git.lab.ardw.be` answers with a greeting naming your Forgejo user, and
+  `git clone git@git.lab.ardw.be:<owner>/<repo>.git` works.
 
 ## Day to day
 
@@ -97,7 +103,10 @@ Manifests:
   (needs the production key). The mirrors that already exist keep the old token, so the rotation is not
   finished yet. Open each one in Forgejo and change its credentials under *Settings → Mirror settings*. The
   quicker way is to rebuild (below).
-- **Clone a private repository:**
+- **Clone over SSH:** in Forgejo, go to *Settings → SSH / GPG Keys → Add key* and paste your public key
+  (`~/.ssh/id_ed25519.pub`). The first connection asks you to accept the server's host key; it is kept on the
+  volume, so it only changes after a rebuild.
+- **Clone a private repository over HTTPS:**
   1. In Forgejo, go to *Settings → Applications* and create an access token with `read:repository`.
   2. Use it as the password when git asks.
 - **Read the admin password** (break-glass, when Authentik is down):
@@ -117,7 +126,8 @@ or after the volume on `talos-wk-2` is lost:
    (`kubectl --context homelab -n forgejo delete pvc gitea-shared-storage`, the chart's name for it). **This deletes every
    mirror, every account and the Forgejo access tokens. Confirm before running it.**
 2. `flux --context homelab reconcile helmrelease -n forgejo forgejo --force`. The chart creates a new volume,
-   database and admin.
+   database and admin. The SSH host key is new too: clients get a host-key warning. Remove the old entry with
+   `ssh-keygen -R git.lab.ardw.be` and re-add your SSH key in Forgejo.
 3. Start a run as in step 3 above.
 
 ## Rollback
@@ -144,4 +154,7 @@ or after the volume on `talos-wk-2` is lost:
   - The lab has no mirror job.
   - Forgejo's sign-in there needs `auth.lab.ardw.be` to resolve inside the cluster and the lab CA to be trusted,
     the same as Grafana (`sso.md`, Notes). Until then, use the local admin.
+- **Port 22 on the Traefik VIP is Forgejo's.** Plain SSH carries no host name, so Traefik can't route it by
+  name the way it routes HTTPS. Any `<name>.lab.ardw.be` on port 22 reaches Forgejo. Another SSH service would
+  need its own address.
 - **Wikis, issues and LFS** are not mirrored, only the git history (`wiki: false`, `issues: false`).
