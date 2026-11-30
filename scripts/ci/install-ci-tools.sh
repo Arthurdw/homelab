@@ -27,7 +27,7 @@ set -euo pipefail
 
 # Pinned versions.
 # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
-HELM_VERSION="${HELM_VERSION:-4.3.1}"          # versions.yaml: ci_tools.helm
+HELM_VERSION="${HELM_VERSION:-4.3.2}"          # versions.yaml: ci_tools.helm
 # renovate: datasource=github-releases depName=mikefarah/yq
 YQ_VERSION="${YQ_VERSION:-v4.54.3}"
 # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.+)$
