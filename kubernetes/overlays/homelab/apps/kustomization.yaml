@@ -37,3 +37,4 @@ resources:
   - forgejo-admin.sops.yaml
   - authentik-forgejo-oidc.sops.yaml
   - forgejo-oidc.sops.yaml
+  - forgejo-mirror.sops.yaml
