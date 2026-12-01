@@ -2,7 +2,8 @@
 
 Forgejo runs at `https://git.lab.ardw.be` and holds a pull mirror of every GitHub repository the owner can read.
 That covers the owner's own repositories and the organisations in `kubernetes/apps/forgejo-mirror/config.yaml`.
-neuralteq, NT-Fund and tao-validator are excluded (`docs/decisions.md` §5.21). GitHub stays canonical (§5.6):
+neuralteq, NT-Fund and tao-validator are excluded (`docs/decisions.md` §5.21), and so is the `nixpkgs` fork (too
+large to migrate within Forgejo's timeout; `exclude` in that file). GitHub stays canonical (§5.6):
 nothing is ever pushed here.
 
 Manifests:

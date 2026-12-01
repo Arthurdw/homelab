@@ -43,6 +43,10 @@ data:
             - coral-lang
             - sitesync-be
           # Forks and archived repositories are mirrored too; wikis and issues are not.
+          # Except these forks, by repository name: the nixpkgs fork is several GB, so its first clone runs past
+          # Forgejo's 10-minute migrate timeout at 1 CPU, fails every run and throttles Forgejo meanwhile.
+          exclude:
+            - nixpkgs
           wiki: false
           issues: false
     destination:
