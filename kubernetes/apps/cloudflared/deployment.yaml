@@ -56,7 +56,7 @@ spec:
       containers:
         - name: cloudflared
           # versions.yaml app_images.cloudflared
-          image: docker.io/cloudflare/cloudflared:2026.11.0@sha256:b94b96edf2c9c4360f8879c8580cfaa99077f19c849ec595ca2f711b27d4f344
+          image: docker.io/cloudflare/cloudflared:2026.11.1@sha256:e613aadbc2d9511785d2e67a86b0c8ac18dd63a3f9af0d06faf04cbfdcb35f2d
           imagePullPolicy: IfNotPresent
           # $(TUNNEL_ID) is expanded by the kubelet from the env below (not a Flux substitution).
           args:
