@@ -386,12 +386,13 @@ variable "gpu_fan_control" {
     boot when the chip's driver does not load on its own, with `kernel_module_options` if it needs any.
     `exporter_url` defaults to port 9835 on the VM gpu_passthrough.vm names; `ssh_host` to the host in
     proxmox_endpoint. `curve` is temperature (°C) to fan percent, ascending, linear in between; the
-    default keeps the fan at its lowest sure speed at idle (35 %: it needs 30 % to start) and at full speed
+    default keeps poseidon's PWM fan at 0 % (it still turns at ~400 rpm) up to 42 °C and at full speed
     from 70 °C, for the PETG duct on the card
     (docs/decisions.md §3.8). `stall_rpm` is the tach reading under which the fan counts as stopped: the
     controller then goes to 100% and raises its own floor (0 turns the check off). At or below `stop_at` °C
-    the fan stops, and starts again at `start_at` °C (the gap keeps it from cycling; `stop_at` 0 never
-    stops it). With host_metrics set,
+    the fan is stopped, and starts again at `start_at` °C (the gap keeps it from cycling). That is only for
+    a fan that really stops at 0 % (a DC-mode header, a zero-rpm PWM fan); the default `stop_at` 0 never
+    stops it. With host_metrics set,
     the controller also writes its duty, reading, fan rpm and state for node-exporter.
     Null (the default) installs nothing; setting it back to null uninstalls and hands the header back to
     the BIOS.
@@ -407,17 +408,18 @@ variable "gpu_fan_control" {
       temp    = number
       percent = number
       })), [
-      { temp = 45, percent = 35 },
-      { temp = 55, percent = 45 },
-      { temp = 62, percent = 60 },
-      { temp = 67, percent = 85 },
+      { temp = 42, percent = 0 },
+      { temp = 50, percent = 10 },
+      { temp = 58, percent = 25 },
+      { temp = 62, percent = 45 },
+      { temp = 67, percent = 80 },
       { temp = 70, percent = 100 },
     ])
     interval_seconds    = optional(number, 5)
     stale_after_seconds = optional(number, 30)
     step_down_percent   = optional(number, 5)
     stall_rpm           = optional(number, 300)
-    stop_at             = optional(number, 38)
+    stop_at             = optional(number, 0)
     start_at            = optional(number, 50)
   })
   default = null

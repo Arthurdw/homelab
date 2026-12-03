@@ -10,12 +10,15 @@
 #   - It starts at 100% and only steps down once it has a reading.
 #   - No reading for STALE_AFTER seconds (exporter down, VM off, network) means 100%.
 #   - It speeds up at once and slows down by at most STEP_DOWN percent per INTERVAL.
-#   - At or below STOP_AT °C the fan stops (duty 0) and stays off until START_AT °C, then follows the curve again.
-#     Only a reading turns it off: holding keeps the duty it has, stale readings mean 100% and forget the stop.
-#     The stop skips STEP_DOWN and the stall floor (walking down would pass the duties where the fan stalls), and the
-#     stall check waits one interval after a start, so the fan has time to spin up.
+#   - At or below STOP_AT °C the fan is stopped (duty 0) and stays off until START_AT °C, then follows the curve
+#     again. Only a reading turns it off: holding keeps the duty it has, stale readings mean 100% and forget the stop.
+#     The stop skips STEP_DOWN and the stall floor (walking down would pass the duties where a DC-driven fan stalls),
+#     and the stall check waits one interval after a start, so the fan has time to spin up. This only stops fans
+#     that stop at 0%: a DC-mode header, or a PWM fan with a zero-rpm mode. Most PWM fans keep their lowest speed
+#     at 0% (poseidon's: ~400 rpm), so there STOP_AT is 0 and the curve itself may go down to 0%.
 #   - A fan that stops below 100% (tach under STALL_RPM) gets 100% at once, and from then on never less than 10
 #     points above the duty it stopped at, until a restart. So a curve floor set too low costs noise, not cooling.
+#     A duty of 0 from the curve is checked like any other; only the STOP_AT stop is not.
 #   - On any stop or crash, the unit's ExecStopPost runs `failsafe`: 100%, still in manual mode.
 #   - `release` (run by OpenTofu on uninstall) hands the header back to the BIOS mode saved at start.
 #
@@ -30,7 +33,7 @@
 #   STALE_AFTER   seconds without a reading before going to 100% (default 30)
 #   STEP_DOWN     largest decrease in percent per interval (default 5)
 #   STALL_RPM     tach reading below which a fan under 100% counts as stopped (default 300; 0 = no check)
-#   STOP_AT       GPU °C at or below which the fan stops (default 38; 0 = never)
+#   STOP_AT       GPU °C at or below which the fan is stopped (default 0 = never; only for fans that stop at 0%)
 #   START_AT      GPU °C at or above which a stopped fan starts again (default 50; above STOP_AT)
 #   TEXTFILE      optional; a .prom file for node-exporter's textfile collector, rewritten every interval with
 #                 the duty, the reading, the header's fan rpm and the state (empty = off)
@@ -44,12 +47,12 @@ if [ -r "$conf" ]; then
   . "$conf"
 fi
 
-CURVE="${CURVE:-45:35 55:45 62:60 67:85 70:100}"
+CURVE="${CURVE:-42:0 50:10 58:25 62:45 67:80 70:100}"
 INTERVAL="${INTERVAL:-5}"
 STALE_AFTER="${STALE_AFTER:-30}"
 STEP_DOWN="${STEP_DOWN:-5}"
 STALL_RPM="${STALL_RPM:-300}"
-STOP_AT="${STOP_AT:-38}"
+STOP_AT="${STOP_AT:-0}"
 START_AT="${START_AT:-50}"
 METRIC="${METRIC:-nvidia_smi_temperature_gpu}"
 SYSFS_ROOT="${SYSFS_ROOT:-/sys/class/hwmon}"
@@ -130,8 +133,9 @@ fan_rpm() {
   [ -r "$fan_input" ] && r="$(cat "$fan_input" 2>/dev/null)" && [[ "$r" =~ ^[0-9]+$ ]] && printf '%s\n' "$r"
 }
 
-# Writes TEXTFILE for node-exporter: state ok|holding|stale|stalled|failsafe, duty, temperature ("?" = none). Renamed into
-# place, so a scrape never sees half a file (the collector skips names not ending in .prom). Never fails the caller.
+# Writes TEXTFILE for node-exporter: state ok|holding|stale|stalled|failsafe, duty, temperature ("?" = none), and
+# whether the fan is stopped on purpose (STOP_AT; `off` from run). Renamed into place, so a scrape never sees half a
+# file (the collector skips names not ending in .prom). Never fails the caller.
 write_metrics() {
   [ -n "$TEXTFILE" ] || return 0
   local state="$1" duty="$2" temp="$3" tmp="$TEXTFILE.$$" s rpm
@@ -146,6 +150,8 @@ write_metrics() {
       printf '# HELP gpu_fan_control_fan_rpm Speed of the fan on the controlled header.\n'
       printf '# TYPE gpu_fan_control_fan_rpm gauge\ngpu_fan_control_fan_rpm %s\n' "$rpm"
     fi
+    printf '# HELP gpu_fan_control_stopped 1 while the controller keeps the fan stopped on purpose (at or below STOP_AT).\n'
+    printf '# TYPE gpu_fan_control_stopped gauge\ngpu_fan_control_stopped %d\n' "${off:-0}"
     printf '# HELP gpu_fan_control_state 1 for the state the controller is in.\n# TYPE gpu_fan_control_state gauge\n'
     for s in ok holding stale stalled failsafe; do
       printf 'gpu_fan_control_state{state="%s"} %d\n' "$s" "$([ "$s" = "$state" ] && echo 1 || echo 0)"
@@ -171,6 +177,7 @@ write_metrics() {
 # unit's cgroup while it stops it, so looking the chip up again could lose a `cat` and fail. ExecStopPost runs it
 # again from a fresh process either way.
 failsafe() {
+  local off=0
   if [ -z "${pwm:-}" ]; then
     need_config
     locate_pwm
@@ -221,11 +228,14 @@ run() {
   [ -s "$saved" ] || cat "$pwm_enable" > "$saved"
   trap 'failsafe; exit 0' INT TERM
 
-  # previous: the duty before current, for the stall check's spin-up grace. off: stopped until START_AT.
-  local current=100 previous=100 off=0 target t state last_state="" last_logged=-100 last_ok="$EPOCHSECONDS"
+  # off: stopped until START_AT. was_off: whether current (last interval's duty) was that stop, and was_off_before
+  # the one before it, for the stall check's spin-up grace.
+  local current=100 off=0 was_off=0 was_off_before=0 target t state last_state="" last_logged=-100 last_ok="$EPOCHSECONDS"
   local last_reading="" rpm stalls=0 min_duty=0
   set_percent 100
-  log "started: $pwm, curve $CURVE, off at ${STOP_AT}°C until ${START_AT}°C, reading $EXPORTER_URL"
+  local stop="never stopped"
+  if at_least "$STOP_AT" 0.001; then stop="off at ${STOP_AT}°C until ${START_AT}°C"; fi
+  log "started: $pwm, curve $CURVE, $stop, reading $EXPORTER_URL"
   while :; do
     if t="$(read_temp)"; then
       last_ok="$EPOCHSECONDS"
@@ -251,19 +261,21 @@ run() {
       state="holding"
     fi
     # The tach shows how the fan took last interval's duty. Full speed is never a stall: a dead fan there has
-    # nothing better to fall back to, and the GpuFanStalled alert reports it. Stopped is not one either, nor the
-    # first interval after a start (previous 0): the fan may still be spinning up.
-    if ((STALL_RPM > 0 && current > 0 && current < 100 && previous > 0)) && rpm="$(fan_rpm)" && ((rpm < STALL_RPM)); then
+    # nothing better to fall back to, and the GpuFanStalled alert reports it. Stopped on purpose is not one either,
+    # nor the first interval after that stop ends: the fan may still be spinning up. A duty of 0 from the curve is
+    # checked: a PWM fan keeps turning there.
+    if ((STALL_RPM > 0 && current < 100 && !was_off && !was_off_before)) && rpm="$(fan_rpm)" && ((rpm < STALL_RPM)); then
       stalls=$((stalls + 1))
       min_duty=$((current + 10 > 100 ? 100 : current + 10))
       log "stalled: fan ${rpm} rpm at ${current}%; 100% now, no lower than ${min_duty}% until a restart"
       target=100
       state="stalled"
+      off=0
     fi
-    if ((target > 0 && target < min_duty)); then
+    if ((!off && target < min_duty)); then
       target="$min_duty"
     fi
-    if ((target > 0 && target < current - STEP_DOWN)); then
+    if ((!off && target < current - STEP_DOWN)); then
       target=$((current - STEP_DOWN))
     fi
     set_percent "$target"
@@ -273,7 +285,8 @@ run() {
       last_state="$state"
       last_logged="$target"
     fi
-    previous="$current"
+    was_off_before="$was_off"
+    was_off="$off"
     current="$target"
     sleep "$INTERVAL" &
     wait $!

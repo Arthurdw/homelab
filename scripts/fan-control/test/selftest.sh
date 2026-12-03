@@ -3,7 +3,7 @@
 #
 #   1. gpu-fan-control.sh against a fake /sys/class/hwmon and a file:// metrics page: the curve, `check`,
 #      the run loop (curve duty, the node-exporter textfile, the stall guard, the fan stop and restart, 100% on
-#      stale readings, 100% on SIGTERM) and `release`.
+#      stale readings, 100% on SIGTERM), a curve down to 0% on a PWM fan that keeps turning there, and `release`.
 #   2. systemd-analyze verify on copies of both units, with their paths pointed at stubs.
 #   3. fan-curves.sh against a fake nct6793 with the BIOS's "Full Speed" curve: the plan checks, `apply` (the
 #      points, the floor, the mode, the critical point left alone, the saved boot values), a second apply, `show`
@@ -78,6 +78,8 @@ INTERVAL="1"
 STALE_AFTER="2"
 STEP_DOWN="50"
 STALL_RPM="300"
+STOP_AT="38"
+START_AT="50"
 TEXTFILE="$prom"
 EOF
 export GPU_FAN_CONTROL_CONF="$w/conf" SYSFS_ROOT="$w/sys" STATE_DIR="$w/state"
@@ -86,8 +88,9 @@ ctl() { bash "$fan/gpu-fan-control.sh" "$@"; }
 for tp in 20:30 35:30 42.5:38 60:65 75:100 90:100; do
   check "curve ${tp%%:*}°C -> ${tp##*:}%" test "$(ctl curve "${tp%%:*}")" = "${tp##*:}"
 done
-# The shipped default: a 35% floor (poseidon's fan needs 30% to start), 100% from 70°C (the PETG duct, docs/decisions.md §3.8).
-for tp in 30:35 45:35 50:40 55:45 70:100 80:100; do
+# The shipped default: 0% (poseidon's PWM fan still turns at ~400 rpm) up to 42°C, 100% from 70°C (the PETG duct,
+# docs/decisions.md §3.8).
+for tp in 30:0 42:0 46:5 50:10 54:18 60:35 70:100 80:100; do
   check "default curve ${tp%%:*}°C -> ${tp##*:}%" \
     test "$(GPU_FAN_CONTROL_CONF=/dev/null ctl curve "${tp%%:*}")" = "${tp##*:}"
 done
@@ -109,6 +112,7 @@ check "textfile: duty" wait_grep "$prom" '^gpu_fan_control_duty_percent 35$'
 check "textfile: temperature" wait_grep "$prom" '^gpu_fan_control_gpu_temperature_celsius 40$'
 check "textfile: fan rpm" wait_grep "$prom" '^gpu_fan_control_fan_rpm 1200$'
 check "textfile: state ok" wait_grep "$prom" '^gpu_fan_control_state{state="ok"} 1$'
+check "textfile: not stopped" wait_grep "$prom" '^gpu_fan_control_stopped 0$'
 # The fan stops at 35%: 100% at once, then never under 45% = (45 * 255 + 50) / 100 = 115.
 echo 0 > "$fan_input"
 check "stall: 100% when the fan stops" wait_for "$pwm" 255
@@ -123,6 +127,7 @@ echo 0 > "$fan_input"
 next_write "$prom" && next_write "$prom"
 check "off: no stall while stopped" grep -q '^gpu_fan_control_stalls_total 1$' "$prom"
 check "off: state stays ok" grep -q '^gpu_fan_control_state{state="ok"} 1$' "$prom"
+check "off: textfile says stopped" grep -q '^gpu_fan_control_stopped 1$' "$prom"
 temp 49
 next_write "$prom" && next_write "$prom"
 check "off: still 0 below START_AT" test "$(cat "$pwm")" = 0
@@ -133,6 +138,7 @@ wait_grep "$prom" '^gpu_fan_control_duty_percent 45$' && next_write "$prom"
 echo 1200 > "$fan_input"
 next_write "$prom" && next_write "$prom"
 check "off: no stall while spinning up" grep -q '^gpu_fan_control_stalls_total 1$' "$prom"
+check "off: textfile no longer stopped" grep -q '^gpu_fan_control_stopped 0$' "$prom"
 check "off: logged" grep -q '^ok: gpu 38°C, fan 0%' "$w/run.log"
 rm "$w/metrics"
 check "run: 100% once readings are stale" wait_for "$pwm" 255
@@ -144,6 +150,29 @@ pid=""
 check "run: 100% on SIGTERM" test "$(cat "$pwm")" = 255
 check "run: logged the stale switch" grep -q '^stale: ' "$w/run.log"
 check "textfile: state failsafe after a stop" grep -q '^gpu_fan_control_state{state="failsafe"} 1$' "$prom"
+
+# A PWM fan that keeps turning at 0%: no STOP_AT, the curve itself goes down to 0%. 0% is a duty like any other, so a
+# fan that dies there is a stall: 100%, then never under 10% = (10 * 255 + 50) / 100 = 26.
+sed -i -e 's/^CURVE=.*/CURVE="40:0 50:20"/' -e 's/^STOP_AT=.*/STOP_AT="0"/' "$w/conf"
+printf 'nvidia_smi_temperature_gpu{uuid="GPU-1"} 50\n' > "$w/metrics"
+echo 2000 > "$fan_input"
+bash "$fan/gpu-fan-control.sh" run > "$w/run0.log" 2>&1 &
+pid=$!
+check "zero: duty 20% at 50°C" wait_for "$pwm" 51
+temp 35
+check "zero: curve down to 0% (STEP_DOWN 50)" wait_for "$pwm" 0
+echo 410 > "$fan_input"
+next_write "$prom" && next_write "$prom"
+check "zero: 410 rpm at 0% is fine" grep -q '^gpu_fan_control_stalls_total 0$' "$prom"
+check "zero: not stopped on purpose" grep -q '^gpu_fan_control_stopped 0$' "$prom"
+echo 0 > "$fan_input"
+check "zero: a dead fan at 0% is a stall" wait_for "$pwm" 255
+echo 410 > "$fan_input"
+check "zero: floor raised to 10%" wait_for "$pwm" 26
+check "zero: logged" grep -q '^stalled: fan 0 rpm at 0%' "$w/run0.log"
+kill -TERM "$pid"
+wait "$pid" 2>/dev/null || true
+pid=""
 
 ctl release > /dev/null
 check "release: firmware mode restored" test "$(cat "$pwm"_enable)" = 5

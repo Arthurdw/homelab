@@ -673,8 +673,10 @@ spec:
                   description: "No GPU temperature for 5 minutes; the fan controller has fallen back to 100%. See `kubectl -n nvidia-device-plugin logs ds/nvidia-gpu-exporter`."
               - alert: GpuFanStalled
                 # The controller sends a stopped fan to 100% at once, so a minute below 300 rpm is a dead
-                # fan, a loose cable or a jammed blade: the card has no cooling at all.
-                expr: gpu_fan_control_fan_rpm < 300 and gpu_fan_control_duty_percent > 0
+                # fan, a loose cable or a jammed blade: the card has no cooling at all. A duty of 0 counts too
+                # (poseidon's PWM fan turns at ~400 rpm there); only a stop the controller meant
+                # (gpu_fan_control_stopped, STOP_AT) does not.
+                expr: gpu_fan_control_fan_rpm < 300 unless gpu_fan_control_stopped == 1
                 for: 1m
                 labels:
                   severity: critical

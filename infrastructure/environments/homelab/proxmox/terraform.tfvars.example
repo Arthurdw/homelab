@@ -108,19 +108,22 @@ proxmox_host_memory_reserve_mb = 8192
 #   kernel_module_options = null        # e.g. "force_id=0x..." if the driver needs it
 #   exporter_url          = null        # null = http://<gpu_passthrough.vm IP>:9835/metrics
 #   ssh_host              = null        # null = the host in proxmox_endpoint
-#   # 35% floor (poseidon's fan needs 30% to start), full speed from 70°C: the duct between fan and card is PETG (docs/decisions.md §3.8).
+#   # 0% up to 42°C (poseidon's PWM fan still turns at ~400 rpm there), full speed from 70°C: the duct between fan
+#   # and card is PETG (docs/decisions.md §3.8).
 #   curve = [
-#     { temp = 45, percent = 35 },
-#     { temp = 55, percent = 45 },
-#     { temp = 62, percent = 60 },
-#     { temp = 67, percent = 85 },
+#     { temp = 42, percent = 0 },
+#     { temp = 50, percent = 10 },
+#     { temp = 58, percent = 25 },
+#     { temp = 62, percent = 45 },
+#     { temp = 67, percent = 80 },
 #     { temp = 70, percent = 100 },
 #   ]
 #   interval_seconds    = 5
 #   stale_after_seconds = 30    # no reading for this long -> 100%
 #   step_down_percent   = 5     # slows down by at most this much per interval
 #   stall_rpm           = 300   # tach below this under 100% = stopped -> 100%; 0 = no check
-#   stop_at             = 38    # GPU at or below this °C: fan off (idles ~40°C with it off); 0 = never off
+#   stop_at             = 0     # GPU at or below this °C: fan stopped; 0 = never. Only for a fan that stops at 0%
+#                               # (DC header, zero-rpm PWM fan); poseidon's does not
 #   start_at            = 50    # a stopped fan starts again at this °C
 # }
 

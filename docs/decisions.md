@@ -283,7 +283,7 @@ little. The soft taint on `talos-wk-1` (§3.6) is a scheduler preference that `n
 evicted from `talos-wk-2` may land on it again; the 30-minute age floor and the per-node cap keep that from
 looping fast. Still one host, still no HA (§3.6).
 
-### 3.8 — The GPU stays in a Talos VM, time-sliced; the host drives its fan from the in-guest temperature — *decided 2026-10-30*
+### 3.8 — The GPU stays in a Talos VM, time-sliced; the host drives its fan from the in-guest temperature — *decided 2026-10-30, amended 2026-12-03*
 
 **No LXC.** Moving the Talos nodes to LXC containers was considered, mainly to give the host the GPU's
 temperature for fan control. Rejected: Talos is an OS and cannot run as a container, Kubernetes in LXC needs a
@@ -312,34 +312,31 @@ case fan. The host cannot read the card's temperature (the card belongs to the V
 - **Fail-safe, not fail-quiet.** No reading for 30 s, a crash or a stop leaves the header at 100 %. Uninstalling
   hands it back to the BIOS mode it had. The worst failure is a loud fan, never a hot card.
 
-**The curve: low and steady until the PETG duct is at risk, then flat out** (`45:35 55:45 62:60 67:85 70:100`). The
-printed duct between the fan and the card is PETG, which softens around 70–80 °C (heat deflection ~70 °C, glass
-transition ~80 °C). The die is the hottest point, so its temperature bounds the duct's from above.
+**The curve: as slow as the fan goes until the card warms up, then flat out before the PETG duct is at risk**
+(`42:0 50:10 58:25 62:45 67:80 70:100`; amended 2026-12-03). The printed duct between the fan and the card is PETG,
+which softens around 70–80 °C (heat deflection ~70 °C, glass transition ~80 °C). The die is the hottest point, so its
+temperature bounds the duct's from above.
 
-- **Lowest sure floor.** 35 % up to 45 °C. Measured on `poseidon` (2026-10-31): the fan stays at 0 rpm up to
-  25 % and starts at 30 % (~1060 rpm); it also stopped at 25 % on the way down. 35 % (~1220 rpm) is 5 points
-  above the start. The first curve had a 20 % floor and the stall guard caught it the same day. The card idles
-  at 30 °C (P8, ~9 W) and sits around 50 °C with Immich ML loaded (P0, ~25–35 W), so when the fan runs it is
-  nearly always on the floor or just above it.
+- **The header is in PWM mode, so the fan cannot be switched off.** PWM keeps a steady 12 V on the fan and only the
+  signal changes; this fan reads 0 % as its lowest speed. Measured on `poseidon` (2026-12-03): ~410 rpm at 0 %,
+  ~600 at 5 %, ~775 at 10 %, ~925 at 15 %, ~1080 at 20 %, ~1230 at 25 %. The `nct6775` driver cannot switch `pwm3`
+  to DC at run time (`pwm3_mode` refuses 0), and DC mode in the BIOS would stop it at 0 % but lose everything
+  below ~1060 rpm (it only starts from 30 % there). A real "off" needs a fan that stops at 0 % PWM.
+- **0 % up to 42 °C.** Over the 15 days before this change the controller's "off" (0 %, really ~410 rpm) held the
+  card at ~36 °C on average, 38 °C at the 99th percentile and never above 50 °C, so the slowest speed is enough at
+  idle and the fan never needs to be louder than that there.
+- **A gentle ramp under load:** 10 % (~775 rpm) at 50 °C, 25 % (~1230 rpm) at 58 °C. Under Immich ML the card used to
+  reach 50 °C at ~410 rpm and drop back to 38 °C within ~4 minutes at 40 %, so load should settle in this range.
 - **100 % from 70 °C,** where PETG starts to creep, instead of the 75 °C a bare card would allow.
   `GpuTemperatureHigh` (75 °C) means even full speed is not enough.
-- **Off when cool, with hysteresis** (`stop_at` 38 °C, `start_at` 50 °C; added 2026-10-31). At first the fan
-  never stopped, but even at its 35 % floor it is clearly louder than off, and the card turned out to idle at
-  30–31 °C. Measured on `poseidon` with the fan off (2026-10-31): 37 °C after 5 minutes, 39 °C after 10, leveling
-  off around 40–41 °C, far from any limit. So the fan stops at or below 38 °C and starts again only at 50 °C,
-  a 12 °C gap, so it does not cycle at idle: once the card warms up to its fan-off level it stays there quietly,
-  and load (Immich ML, a transcode) brings the fan back. The earlier worries are answered by measurements and the
-  controller:
-  - The fan does start from standstill at 30 %, and the curve gives 40 % at 50 °C.
-  - The stop goes straight to 0 % instead of stepping down through the duties where the fan stalls.
-  - A stopped fan is told from a dead one by the duty: the stall check and `GpuFanStalled` only look at a duty
-    above 0, and the stall check skips the first interval after a start, while the fan spins up.
-  - Stale readings still mean 100 %.
-
-  `stop_at = 0` turns this off.
+- **History.** The first curve (2026-10-30) had a 35 % floor and an off state (`stop_at` 38 °C, `start_at` 50 °C):
+  on 2026-10-31 the header was in DC mode, where the fan stopped at 0–25 % and needed 30 % to start. The BIOS fix of
+  2026-11-06 put the header in PWM mode; from then on 0 % was ~410 rpm, so "off" never stopped the fan and each
+  restart was a jump to 40 % (~1600 rpm). The off state stays in the controller for a fan that does stop at 0 %;
+  `stop_at` is 0 here.
 - **Stall guard.** A low floor only works if the fan really spins at it. Below `stall_rpm` (300) at less than
-  100 %, the controller goes to 100 % at once and raises the floor to that duty + 10 % until it restarts
-  (`GpuFanCurveFloorTooLow` says so). A fan dead at 100 % is `GpuFanStalled`, critical.
+  100 %, 0 % included (only a `stop_at` stop is exempt), the controller goes to 100 % at once and raises the
+  floor to that duty + 10 % until it restarts (`GpuFanCurveFloorTooLow` says so). A fan dead at 100 % is `GpuFanStalled`, critical.
 
 **Visible, not just safe.** `poseidon` runs Prometheus node-exporter (`proxmox/host-metrics.tf`), scraped by a
 static ScrapeConfig. Its hwmon collector gives every fan and temperature on the board; its textfile collector

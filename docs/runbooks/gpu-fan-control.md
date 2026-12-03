@@ -27,12 +27,13 @@ curve (`docs/decisions.md` §3.8). The CPU fan header stays on the chip's own cu
   or a stop: 100 %. Speeding up is immediate; slowing down is at most 5 % per 5 s. The fan below `stall_rpm`
   (300) at less than 100 %: 100 % at once, and from then on the floor is that duty + 10 % until the service
   restarts.
-- **The curve** (`45:35 55:45 62:60 67:85 70:100`): a 35 % floor (this fan needs 30 % to start), 100 % from 70 °C because the duct to the
-  card is printed PETG (`docs/decisions.md` §3.8).
-- **Off when cool:** at or below `stop_at` (38 °C) the fan stops, and starts again at `start_at` (50 °C) on the
-  curve. With the fan off the idle card levels off around 40–41 °C, so at idle it usually stays off. The state
-  stays `ok` while it is off; the stall check and `GpuFanStalled` only count a duty above 0. `stop_at = 0` keeps
-  it always on.
+- **The curve** (`42:0 50:10 58:25 62:45 67:80 70:100`): 0 % up to 42 °C, which on this PWM fan is still
+  ~410 rpm (enough at idle), a gentle ramp under load, and 100 % from 70 °C because the duct to the card is printed
+  PETG (`docs/decisions.md` §3.8).
+- **No real "off":** the header is in PWM mode, which keeps 12 V on the fan, and this fan reads 0 % as its lowest
+  speed. `stop_at` (default 0, unused here) stops the fan at that temperature until `start_at`, for a fan that
+  does stop at 0 % (DC header, zero-rpm PWM fan). The stall check and `GpuFanStalled` count every duty, 0 %
+  included, except such a stop (`gpu_fan_control_stopped` 1).
 
 ## Pre-checks
 
@@ -129,10 +130,10 @@ ssh root@10.10.1.1 'systemctl status gpu-fan-control --no-pager; gpu-fan-control
 ssh root@10.10.1.1 'journalctl -u gpu-fan-control -f'
 ```
 
-- `check` prints the pwm file, `exporter: http://10.20.0.12:9835/metrics -> 41°C -> 35%` and the fan's rpm. At
-  or below `stop_at` it adds that `run` keeps the fan stopped.
-- The journal logs `started`, then `ok: gpu 41°C, fan 35%` and a line on every 10 % change; `ok: gpu 38°C, fan
-  0%` is the fan stopping. A `stale:` line means the readings stopped and the fan is at 100 %.
+- `check` prints the pwm file, `exporter: http://10.20.0.12:9835/metrics -> 36°C -> 0%` and the fan's rpm (~410
+  at 0 %). With `stop_at` set and the card at or below it, it adds that `run` keeps the fan stopped.
+- The journal logs `started`, then `ok: gpu 36°C, fan 0%` and a line on every 10 % change. A `stale:` line means
+  the readings stopped and the fan is at 100 %.
 - `curl -fsS http://10.10.1.1:9100/metrics | grep ^gpu_fan_control_` shows the duty, temperature, rpm and
   `state="ok"`; in Grafana, the **GPU & cooling** dashboard fills in within a minute.
 - Under load (an Immich ML job), the temperature on the dashboard should level off well below 70 °C. After a
@@ -173,9 +174,24 @@ systemctl daemon-reload
   ```
 
   Then set a `curve` in `gpu_fan_control` whose lowest duty is at least 5 % above that, and apply.
-- **The fan starts and stops too often:** widen the gap between `stop_at` and `start_at`, or set `stop_at = 0`
-  to keep it always on.
-- **`GpuFanStalled`:** under 300 rpm with a duty above 0, for a minute: the fan is dead or unplugged, or its
+- **Too loud, or tuning the curve by ear:** step the fan through the duties and listen at each one (Enter for the
+  next, Ctrl-C to stop; the controller is started again on any exit):
+
+  ```sh
+  ssh -t root@10.10.1.1 'hw=$(grep -l "^nct6793$" /sys/class/hwmon/hwmon*/name | xargs dirname)
+  trap exit INT HUP TERM
+  trap "systemctl start gpu-fan-control; echo; echo controller back on" EXIT
+  systemctl stop gpu-fan-control
+  echo 1 > $hw/pwm3_enable
+  for p in 0 5 10 15 20 25 30 35 40 50; do
+    echo $(( (p*255+50)/100 )) > $hw/pwm3; sleep 6
+    read -p "$p%: $(cat $hw/fan3_input) rpm  (Enter = next, Ctrl-C = stop) " _
+  done'
+  ```
+
+  Then move the curve's points in `gpu_fan_control.curve` and apply. Keep 100 % at 70 °C (the PETG duct).
+- **With `stop_at` set, the fan starts and stops too often:** widen the gap between `stop_at` and `start_at`.
+- **`GpuFanStalled`:** under 300 rpm for a minute while the controller is not stopping it on purpose: the fan is dead or unplugged, or its
   cable is caught. The card has no other cooling; look now, and drain `talos-wk-1` if it cannot be fixed soon.
 - **`ProxmoxHostMetricsDown`:** Prometheus cannot scrape `10.10.1.1:9100`. Check
   `systemctl status prometheus-node-exporter` on `poseidon` and the gateway rule from the pre-checks. In the lab
