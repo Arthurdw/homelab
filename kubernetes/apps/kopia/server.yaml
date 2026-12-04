@@ -29,7 +29,14 @@
 # garbage collection that frees data of expired snapshots), but only while it is the repository's maintenance
 # owner, a `user@host` recorded in the repository. The pod's hostname changes with every rollout, so the server
 # connects under the fixed identity `kopia@kopia-server` and claims ownership at every start. Without that, the
-# owner stays a dead pod's name and maintenance silently stops (it did, 2026-10-22 to 2026-12-04). Check with
+# owner stays a dead pod's name and maintenance silently stops (it did, 2026-10-22 to 2026-12-04). Every pod is
+# then the owner, and Kopia's own maintenance lock is local to the pod, so two servers must never overlap.
+# `Recreate` only covers rollouts: a deleted or evicted pod is replaced while it is still shutting down. The
+# server therefore holds an exclusive lock (flock) on /repository/.kopia-server.lock for its whole life, which
+# the NAS enforces across nodes (NFS 4.1; tested 2026-12-04 between talos-wk-1 and talos-wk-2, and on one node).
+# A replacement waits there until the old server exits, plus up to ~30s for the NFS client's lock retry; if a
+# node dies, the NAS frees the lock when its NFS lease expires (typically 90s). Kopia ignores the file (no `.f`
+# suffix). Check with
 # `kubectl -n kopia exec deploy/kopia -- kopia maintenance info`: the owner is `kopia@kopia-server` and the
 # recent runs are recent.
 #
@@ -100,6 +107,14 @@ spec:
             - |
               set -eu
               # `$${...}` escapes Flux postBuild substitution.
+              # One server per repository, across pods (header, MAINTENANCE): take an exclusive lock on a
+              # file in the repository and keep it for the server's whole life (fd 9 survives the `exec`
+              # below). A replacement pod waits here until the old server has exited.
+              exec 9>>/repository/.kopia-server.lock
+              if ! flock -n 9; then
+                echo "another Kopia server holds the repository: waiting for it to stop"
+                flock 9
+              fi
               # Connect to the repository, creating it on the first start. A fixed identity, not the pod's
               # hostname, so the maintenance owner below survives rollouts (header, MAINTENANCE).
               if ! kopia repository connect filesystem --path=/repository \
@@ -108,7 +123,7 @@ spec:
                 kopia repository create filesystem --path=/repository \
                   --override-username=kopia --override-hostname=kopia-server
               fi
-              # Only one server ever runs (strategy Recreate), so it takes the maintenance ownership.
+              # Only one server runs at a time (the lock above), so it takes the maintenance ownership.
               kopia maintenance set --owner=me
               # One Kopia user per file in /users (file name `<user>_<host>`, content: the password).
               for f in /users/*; do
