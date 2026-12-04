@@ -25,6 +25,10 @@
 # speak h2c, so plain-HTTP behind the proxy fails with a 504. Traefik skips verifying that in-cluster hop
 # (ServersTransport below); the client-facing certificate is verified as usual.
 #
+# MEMORY: the server holds the repository index in memory and grows with every client session. At 768Mi it was
+# OOM-killed once or twice a day while dunia's PC backed up (2026-11-23 to 2026-12-04), which aborts the client's
+# snapshot. GOMEMLIMIT makes the Go GC work harder before the limit, below which it stays.
+#
 # SECRETS (kubernetes/overlays/homelab/README.md): `kopia-repository` (password), `kopia-server` (username,
 # password for the UI/API; control-username, control-password), `kopia-users` (see above).
 #
@@ -127,6 +131,9 @@ spec:
               value: /tmp/kopia/logs
             - name: KOPIA_CHECK_FOR_UPDATES
               value: "false"
+            # ~85% of the memory limit (header, MEMORY).
+            - name: GOMEMLIMIT
+              value: 2600MiB
             - name: KOPIA_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -169,9 +176,10 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
+              # ~300Mi idle, past 768Mi during client sessions (header, MEMORY).
+              memory: 1Gi
             limits:
-              memory: 768Mi
+              memory: 3Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
