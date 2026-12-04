@@ -25,6 +25,14 @@
 # speak h2c, so plain-HTTP behind the proxy fails with a 504. Traefik skips verifying that in-cluster hop
 # (ServersTransport below); the client-facing certificate is verified as usual.
 #
+# MAINTENANCE: the server runs Kopia's repository maintenance (quick hourly, full daily: index compaction and the
+# garbage collection that frees data of expired snapshots), but only while it is the repository's maintenance
+# owner, a `user@host` recorded in the repository. The pod's hostname changes with every rollout, so the server
+# connects under the fixed identity `kopia@kopia-server` and claims ownership at every start. Without that, the
+# owner stays a dead pod's name and maintenance silently stops (it did, 2026-10-22 to 2026-12-04). Check with
+# `kubectl -n kopia exec deploy/kopia -- kopia maintenance info`: the owner is `kopia@kopia-server` and the
+# recent runs are recent.
+#
 # MEMORY: the server holds the repository index in memory and grows with every client session. At 768Mi it was
 # OOM-killed once or twice a day while dunia's PC backed up (2026-11-23 to 2026-12-04), which aborts the client's
 # snapshot. GOMEMLIMIT makes the Go GC work harder before the limit, below which it stays.
@@ -92,11 +100,16 @@ spec:
             - |
               set -eu
               # `$${...}` escapes Flux postBuild substitution.
-              # Connect to the repository, creating it on the first start.
-              if ! kopia repository connect filesystem --path=/repository >/dev/null 2>&1; then
+              # Connect to the repository, creating it on the first start. A fixed identity, not the pod's
+              # hostname, so the maintenance owner below survives rollouts (header, MAINTENANCE).
+              if ! kopia repository connect filesystem --path=/repository \
+                  --override-username=kopia --override-hostname=kopia-server >/dev/null 2>&1; then
                 echo "no repository at /repository yet: creating it"
-                kopia repository create filesystem --path=/repository
+                kopia repository create filesystem --path=/repository \
+                  --override-username=kopia --override-hostname=kopia-server
               fi
+              # Only one server ever runs (strategy Recreate), so it takes the maintenance ownership.
+              kopia maintenance set --owner=me
               # One Kopia user per file in /users (file name `<user>_<host>`, content: the password).
               for f in /users/*; do
                 [ -f "$f" ] || continue
