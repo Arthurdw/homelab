@@ -45,7 +45,7 @@ spec:
           operator: Exists
       containers:
         - name: exporter
-          image: docker.io/utkuozdemir/nvidia_gpu_exporter:1.19.0@sha256:bad66a99a3f71443495875fd5c85c617ab4e876b5a771677760975c6cb99878e
+          image: docker.io/utkuozdemir/nvidia_gpu_exporter:2.0.0@sha256:38c0c7e22d7c4544b2f632b2c81fc358f10cfbedd27e875e2e4f15034dc1764b
           args:
             - --web.listen-address=:9835
           env:
