@@ -25,6 +25,25 @@
 # speak h2c, so plain-HTTP behind the proxy fails with a 504. Traefik skips verifying that in-cluster hop
 # (ServersTransport below); the client-facing certificate is verified as usual.
 #
+# MAINTENANCE: the server runs Kopia's repository maintenance (quick hourly, full daily: index compaction and the
+# garbage collection that frees data of expired snapshots), but only while it is the repository's maintenance
+# owner, a `user@host` recorded in the repository. The pod's hostname changes with every rollout, so the server
+# connects under the fixed identity `kopia@kopia-server` and claims ownership at every start. Without that, the
+# owner stays a dead pod's name and maintenance silently stops (it did, 2026-10-22 to 2026-12-04). Every pod is
+# then the owner, and Kopia's own maintenance lock is local to the pod, so two servers must never overlap.
+# `Recreate` only covers rollouts: a deleted or evicted pod is replaced while it is still shutting down. The
+# server therefore holds an exclusive lock (flock) on /repository/.kopia-server.lock for its whole life, which
+# the NAS enforces across nodes (NFS 4.1; tested 2026-12-04 between talos-wk-1 and talos-wk-2, and on one node).
+# A replacement waits there until the old server exits, plus up to ~30s for the NFS client's lock retry; if a
+# node dies, the NAS frees the lock when its NFS lease expires (typically 90s). Kopia ignores the file (no `.f`
+# suffix). Check with
+# `kubectl -n kopia exec deploy/kopia -- kopia maintenance info`: the owner is `kopia@kopia-server` and the
+# recent runs are recent.
+#
+# MEMORY: the server holds the repository index in memory and grows with every client session. At 768Mi it was
+# OOM-killed once or twice a day while dunia's PC backed up (2026-11-23 to 2026-12-04), which aborts the client's
+# snapshot. GOMEMLIMIT makes the Go GC work harder before the limit, below which it stays.
+#
 # SECRETS (kubernetes/overlays/homelab/README.md): `kopia-repository` (password), `kopia-server` (username,
 # password for the UI/API; control-username, control-password), `kopia-users` (see above).
 #
@@ -88,11 +107,24 @@ spec:
             - |
               set -eu
               # `$${...}` escapes Flux postBuild substitution.
-              # Connect to the repository, creating it on the first start.
-              if ! kopia repository connect filesystem --path=/repository >/dev/null 2>&1; then
-                echo "no repository at /repository yet: creating it"
-                kopia repository create filesystem --path=/repository
+              # One server per repository, across pods (header, MAINTENANCE): take an exclusive lock on a
+              # file in the repository and keep it for the server's whole life (fd 9 survives the `exec`
+              # below). A replacement pod waits here until the old server has exited.
+              exec 9>>/repository/.kopia-server.lock
+              if ! flock -n 9; then
+                echo "another Kopia server holds the repository: waiting for it to stop"
+                flock 9
               fi
+              # Connect to the repository, creating it on the first start. A fixed identity, not the pod's
+              # hostname, so the maintenance owner below survives rollouts (header, MAINTENANCE).
+              if ! kopia repository connect filesystem --path=/repository \
+                  --override-username=kopia --override-hostname=kopia-server >/dev/null 2>&1; then
+                echo "no repository at /repository yet: creating it"
+                kopia repository create filesystem --path=/repository \
+                  --override-username=kopia --override-hostname=kopia-server
+              fi
+              # Only one server runs at a time (the lock above), so it takes the maintenance ownership.
+              kopia maintenance set --owner=me
               # One Kopia user per file in /users (file name `<user>_<host>`, content: the password).
               for f in /users/*; do
                 [ -f "$f" ] || continue
@@ -127,6 +159,9 @@ spec:
               value: /tmp/kopia/logs
             - name: KOPIA_CHECK_FOR_UPDATES
               value: "false"
+            # ~85% of the memory limit (header, MEMORY).
+            - name: GOMEMLIMIT
+              value: 2600MiB
             - name: KOPIA_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -169,9 +204,10 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
+              # ~300Mi idle, past 768Mi during client sessions (header, MEMORY).
+              memory: 1Gi
             limits:
-              memory: 768Mi
+              memory: 3Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
