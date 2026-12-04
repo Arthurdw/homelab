@@ -117,23 +117,26 @@ spec:
               fi
               # Connect to the repository, creating it on the first start. A fixed identity, not the pod's
               # hostname, so the maintenance owner below survives rollouts (header, MAINTENANCE).
-              if ! kopia repository connect filesystem --path=/repository \
+              if ! kopia --no-auto-maintenance repository connect filesystem --path=/repository \
                   --override-username=kopia --override-hostname=kopia-server >/dev/null 2>&1; then
                 echo "no repository at /repository yet: creating it"
-                kopia repository create filesystem --path=/repository \
+                kopia --no-auto-maintenance repository create filesystem --path=/repository \
                   --override-username=kopia --override-hostname=kopia-server
               fi
               # Only one server runs at a time (the lock above), so it takes the maintenance ownership.
-              kopia maintenance set --owner=me
+              # Every CLI call here passes --no-auto-maintenance: as the owner, a write command would
+              # otherwise run any due maintenance in the foreground (a full run can take far longer than
+              # the startup probe allows), so it is left to the server, which runs it in the background.
+              kopia --no-auto-maintenance maintenance set --owner=me
               # One Kopia user per file in /users (file name `<user>_<host>`, content: the password).
               for f in /users/*; do
                 [ -f "$f" ] || continue
                 n="$(basename "$f")"
                 u="$${n%%_*}@$${n#*_}"
-                if kopia server users info "$u" >/dev/null 2>&1; then
-                  kopia server users set "$u" --user-password="$(cat "$f")"
+                if kopia --no-auto-maintenance server users info "$u" >/dev/null 2>&1; then
+                  kopia --no-auto-maintenance server users set "$u" --user-password="$(cat "$f")"
                 else
-                  kopia server users add "$u" --user-password="$(cat "$f")"
+                  kopia --no-auto-maintenance server users add "$u" --user-password="$(cat "$f")"
                 fi
               done
               # Throwaway self-signed certificate for the Traefik -> server hop only.
