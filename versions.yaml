@@ -133,7 +133,7 @@ app_images:
   # Ollama (kubernetes/apps/ollama; decisions.md §5.18), runs local language models on the Tesla P4.
   # 0.40.6 is from 2026-10-16.
   # renovate: datasource=docker depName=docker.io/ollama/ollama
-  ollama: "docker.io/ollama/ollama:0.40.16@sha256:910d0d8107b538fb0894e63163eb195de0cc7aefcbc666dc62d3b18f71124592"
+  ollama: "docker.io/ollama/ollama:0.40.17@sha256:ccc42bcd3d5fcf7ab0d532b300382154e1a4da56fc666bdb313b78ebdd912754"
   # Open WebUI (kubernetes/apps/ollama), the chat page and model manager for Ollama. v0.12.3 is from 2026-10-16.
   # renovate: datasource=docker depName=ghcr.io/open-webui/open-webui
   open_webui: "ghcr.io/open-webui/open-webui:v0.13.5@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22"
