@@ -31,5 +31,6 @@ provider "registry.opentofu.org/truenas/truenas" {
     "zh:bcef88b7def19c6df1677a1a43f7fa11b195a87dc4d955b07a70cb9c84b1b6c6",
     "zh:eb176e53048f4cdf97d3f542470c6b57d427da41ccbdf60a5211db0c74b9c118",
     "zh:ed9c6271d760b8979aa9f8a2a746c0246286051af482aaa73349851b5fa84947",
+    "zh:f809ab383cca0a5f83072981c64208cbd7fa67e986a86ee02dd2c82333221e32",
   ]
 }

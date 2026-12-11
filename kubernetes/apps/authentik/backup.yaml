@@ -52,7 +52,7 @@ spec:
           containers:
             - name: pg-dump
               # Same major version as the chart's bundled PostgreSQL (postgres:17.11-trixie).
-              image: docker.io/library/postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+              image: docker.io/library/postgres:17.11-trixie@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
               imagePullPolicy: IfNotPresent
               command:
                 - /bin/bash
