@@ -88,6 +88,8 @@ jobs:
         run: scripts/ci/check-cluster-settings.sh
       - name: tunnel mirror (files-ext.ardw.be has the same rules as files.ardw.be)
         run: scripts/ci/check-tunnel-mirror.sh
+      - name: seafile local_settings.py mount matches the image version
+        run: scripts/ci/check-seafile-mount.sh
       - name: validate
         shell: bash
         run: |

@@ -20,7 +20,8 @@
 # MAIL: the image has no EMAIL_* env vars; settings only come from Python. Seahub imports
 # `seahub.local_settings` before conf/seahub_settings.py, so the ConfigMap below is mounted there and reads the
 # relay password from the environment. That keeps the password out of git. The mount path contains the
-# Seafile version (14.0.9): bump it together with the image tag.
+# Seafile version: Renovate bumps it with the image tag (renovate.json5), and scripts/ci/check-seafile-mount.sh
+# fails CI when the two differ (a stale path silently drops the file: no SSO button, no mail).
 #
 # SIGN-IN: web sign-in goes through Authentik OIDC (decisions.md §5.8): the ConfigMap enables OAUTH_* with the
 # client `seafile`, declared by the Authentik blueprint (kubernetes/apps/authentik/blueprints.yaml). The client
@@ -265,7 +266,7 @@ spec:
             - name: logs
               mountPath: /shared/seafile/logs
             - name: local-settings
-              mountPath: /opt/seafile/seafile-server-14.0.9/seahub/seahub/local_settings.py
+              mountPath: /opt/seafile/seafile-server-14.0.11/seahub/seahub/local_settings.py
               subPath: local_settings.py
               readOnly: true
       volumes:
