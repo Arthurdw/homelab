@@ -82,6 +82,19 @@
       ],
     },
     {
+      // Seafile reads local_settings.py only from /opt/seafile/seafile-server-<version>, so the mount path
+      // must follow the image tag. Same depName as the image, so both land in one PR
+      // (scripts/ci/check-seafile-mount.sh guards it).
+      customType: 'regex',
+      description: 'Seafile local_settings.py mount path (versioned install directory)',
+      managerFilePatterns: ['/^kubernetes/apps/seafile/seafile\\.yaml$/'],
+      matchStrings: [
+        'mountPath:\\s*/opt/seafile/seafile-server-(?<currentValue>[\\d.]+)/seahub/seahub/local_settings\\.py',
+      ],
+      datasourceTemplate: 'docker',
+      depNameTemplate: 'docker.io/seafileltd/seafile-mc',
+    },
+    {
       // Shell scripts: `# renovate: …` above `NAME_VERSION="${NAME_VERSION:-1.2.3}"`.
       customType: 'regex',
       description: 'Annotated tool pins in scripts/ci and scripts/lab',
@@ -293,13 +306,6 @@
       automerge: false,
       prBodyNotes: [
         '> [!IMPORTANT]\n> Internet-facing. Check the changelog for ingress-matching (cloudflared) or route/config (immich-public-proxy) changes, then re-run the outside checks in docs/runbooks/public-shares.md after the rollout.',
-      ],
-    },
-    {
-      description: 'Seafile: the local_settings.py mount path in seafile.yaml embeds the version',
-      matchDepNames: ['docker.io/seafileltd/seafile-mc'],
-      prBodyNotes: [
-        '> [!IMPORTANT]\n> Bump the `local_settings.py` mount path in `kubernetes/apps/seafile/seafile.yaml` in this PR too.',
       ],
     },
     {

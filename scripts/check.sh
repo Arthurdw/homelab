@@ -87,6 +87,8 @@ if have yq && yq --version 2>&1 | grep -q mikefarah; then
   ./scripts/ci/check-cluster-settings.sh || { echo "FAILED: cluster settings"; fail=1; }
   echo "== tunnel mirror =="
   ./scripts/ci/check-tunnel-mirror.sh || { echo "FAILED: tunnel mirror"; fail=1; }
+  echo "== seafile mount =="
+  ./scripts/ci/check-seafile-mount.sh || { echo "FAILED: seafile mount"; fail=1; }
 else
   echo "== cluster settings == skipped (missing: mikefarah yq)"
 fi
