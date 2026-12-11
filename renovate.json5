@@ -311,6 +311,15 @@
       ],
     },
     {
+      // docker.io/library/postgres is only the Authentik pg_dump client, and the restore test starts its
+      // throwaway server from the same image, so it must stay on the major the authentik chart bundles
+      // (`helm show values authentik/authentik`, postgresql.image.tag). PRs #8 and #197 moved it ahead of
+      // the chart. Raise the bound in the same PR that moves the chart's PostgreSQL to a new major.
+      description: 'Authentik pg_dump image: stay on the authentik chart bundled PostgreSQL major (17)',
+      matchDepNames: ['docker.io/library/postgres'],
+      allowedVersions: '<18',
+    },
+    {
       // PR #13 (Immich Postgres 14 -> 16) was merged as is: Flux rolled the new image onto the old
       // data directory and the database stopped starting.
       description: 'Postgres majors: the new binary refuses the old data directory, so the merge alone takes the app down',
