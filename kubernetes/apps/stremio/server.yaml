@@ -56,7 +56,7 @@ spec:
       containers:
         - name: stremio
           # versions.yaml app_images.stremio
-          image: docker.io/stremio/server:v4.22.6@sha256:20df90d6a1848a136165d8b05d9bc762c42dca3c03b573297e495e9f44f6977e
+          image: docker.io/stremio/server:v4.23.0@sha256:23890ff94d00e1bee333e00518455419be38fd5c7bd3c653cd8b9b4cb146562d
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
