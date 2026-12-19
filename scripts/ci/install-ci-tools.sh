@@ -93,7 +93,9 @@ check_resolved() {
   log "    ! WARNING: $msg"
 }
 
-fetch() { curl -fsSL --retry 3 --retry-delay 2 -o "$2" "$1"; }
+# --retry alone skips 4xx, but GitHub release downloads sometimes answer a one-off 403 (it failed the
+# lint job on PR #225), so retry every error. A wrong URL still fails, about 25s later.
+fetch() { curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$2" "$1"; }
 
 # verify <file> <checksum-url> <asset-name>  (empty url => no published checksum)
 verify() {
