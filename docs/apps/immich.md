@@ -192,6 +192,9 @@ Machine learning (face detection and recognition, smart search) runs on the Tesl
 
   If it returns a row, delete that row from the table it names, then rerun face detection or smart search
   for the missing assets after the upgrade.
+- **ML models:** `MACHINE_LEARNING_MODEL_REVISION=main` keeps the original model exports; Immich 4 defaults
+  to `v2`. Before switching, check that immich-app/immich#32377 (GPU memory growth) is fixed, and plan to
+  rerun smart search for all assets, because v2 embeddings differ from the stored ones.
 - **Chart rollback:** Flux reverts `ref.tag`; nothing here mutates cluster-scoped resources.
 
 ## Exposure summary

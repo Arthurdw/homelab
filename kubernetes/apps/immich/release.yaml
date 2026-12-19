@@ -157,6 +157,11 @@ spec:
                 # Keep in step with the server tag above (same Immich release, `-cuda` suffix).
                 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-machine-learning
                 tag: v4.0.0-cuda
+              env:
+                # Immich 4 defaults to the re-exported `v2` models. Stay on the originals: v2 embeddings differ
+                # from the stored ones, which shifts smart search (immich-app/immich#33286), and v2 fills 8 GB
+                # cards such as the P4 during long jobs (immich-app/immich#32377).
+                MACHINE_LEARNING_MODEL_REVISION: main
               # Same 1s chart default as the server: during a bulk upload the ping misses it while the
               # models run, and the pod flaps NotReady. Only these keys override the chart.
               probes:
