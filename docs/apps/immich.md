@@ -12,8 +12,8 @@ transcoding, smart search) plus a machine-learning worker.
 | Component | Pin | Where | Verified |
 |---|---|---|---|
 | Helm chart | `0.13.4` (`appVersion v3.2.0`) | `source.yaml` (`ref.tag`), `release.yaml` | `helm show chart` (OCI), 2026-10-16 |
-| Immich server image | `v3.2.0` | `release.yaml` (`controllers…image.tag`) | chart `values.yaml` default / README requires the tag |
-| Immich ML image | `v3.2.0-cuda` | `release.yaml` (`machine-learning…image.tag`) | Immich's CUDA build of the same release; Renovate groups it with the server |
+| Immich server image | `v4.0.0` | `release.yaml` (`controllers…image.tag`) | upgrade from v3.4.3 rehearsed locally, 2026-12-19 |
+| Immich ML image | `v4.0.0-cuda` | `release.yaml` (`machine-learning…image.tag`) | Immich's CUDA build of the same release; Renovate groups it with the server |
 | PostgreSQL image | `16-vectorchord0.4.3-pgvectors0.2.0@sha256:1a078b2…` | `postgres.yaml`, `backup.yaml` | Immich's own image for PG16; moved from 14 on 2026-10-23 by dump and restore |
 | Valkey image | chart default (`9.1.2-alpine@sha256:48332…`) | `release.yaml` (`valkey.enabled`) | chart `values.yaml` |
 
@@ -163,14 +163,35 @@ Machine learning (face detection and recognition, smart search) runs on the Tesl
      already exists are expected.
   5. Scale `immich-server` back to 1, `flux resume helmrelease immich -n immich`, check the library.
   6. Weeks later, delete the old major's files from the volume.
-- **Rollback:** `helm`/Flux rolls back the Deployment to the previous image; the DB schema may already be
-  migrated forward, so **restore the DB dump from before the upgrade** if a downgrade needs the old
-  schema. Always take a manual dump immediately before an upgrade:
+- **Before every upgrade**, take a dump and wait for it to finish:
 
   ```sh
   kubectl -n immich create job --from=cronjob/immich-db-dump immich-db-dump-preupgrade
+  kubectl -n immich wait --for=condition=complete --timeout=10m job/immich-db-dump-preupgrade
   ```
 
+- **Failed upgrade:** Flux retries every 5 minutes and never rolls back (`upgrade.strategy` in
+  `release.yaml`), because an older Immich refuses to start on a database a newer one has migrated. Read
+  `kubectl -n immich logs deploy/immich-server` and fix the cause.
+- **Rollback:** suspend the HelmRelease, scale `immich-server` to 0, restore the pre-upgrade dump into an
+  empty database (§Backup & restore), revert the image tags in Git, then resume. Anything uploaded after
+  the dump is missing from the restored database.
+- **v3 → v4:** the first start converts all embeddings from `vector` to `halfvec` and rebuilds both vector
+  indexes. One embedding value outside ±65504 makes the server exit before it migrates anything
+  (immich-app/immich#34236). This read-only query must return no rows before the upgrade:
+
+  ```sh
+  kubectl -n immich exec -i immich-postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d immich' <<'SQL'
+  SELECT 'face_search' AS tbl, "faceId" AS id FROM face_search
+   WHERE EXISTS (SELECT 1 FROM unnest(embedding::real[]) v WHERE abs(v) >= 65504)
+  UNION ALL
+  SELECT 'smart_search', "assetId" FROM smart_search
+   WHERE EXISTS (SELECT 1 FROM unnest(embedding::real[]) v WHERE abs(v) >= 65504);
+  SQL
+  ```
+
+  If it returns a row, delete that row from the table it names, then rerun face detection or smart search
+  for the missing assets after the upgrade.
 - **Chart rollback:** Flux reverts `ref.tag`; nothing here mutates cluster-scoped resources.
 
 ## Exposure summary
