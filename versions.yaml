@@ -71,7 +71,7 @@ helm_charts:
   # renovate: datasource=helm depName=technitium-dnsserver registryUrl=https://charts.obeone.cloud
   technitium_dnsserver: "1.13.5"  # https://charts.obeone.cloud
   # renovate: datasource=docker depName=ghcr.io/immich-app/immich-charts/immich
-  immich: "0.13.4"               # oci://ghcr.io/immich-app/immich-charts/immich (appVersion v3.2.0)
+  immich: "0.14.0"               # oci://ghcr.io/immich-app/immich-charts/immich (appVersion v3.2.0)
   # renovate: datasource=helm depName=audiobookshelf registryUrl=https://charts.christianhuth.de
   audiobookshelf: "2.6.0"        # https://charts.christianhuth.de (appVersion 2.37.1) — already latest
   # renovate: datasource=helm depName=authentik registryUrl=https://charts.goauthentik.io
