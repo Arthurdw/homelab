@@ -1,6 +1,6 @@
 ---
 # Immich — self-hosted photo/video library.
-#   Chart:  oci://ghcr.io/immich-app/immich-charts/immich 0.13.4 (appVersion v3.2.0)
+#   Chart:  oci://ghcr.io/immich-app/immich-charts/immich 0.14.0 (appVersion v4.0.0)
 #   Notes:  docs/apps/immich.md
 #
 # Every value below is a key the chart (bjw-s common-library) actually defines; see the chart's own

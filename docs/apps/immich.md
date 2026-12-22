@@ -11,11 +11,11 @@ transcoding, smart search) plus a machine-learning worker.
 
 | Component | Pin | Where | Verified |
 |---|---|---|---|
-| Helm chart | `0.13.4` (`appVersion v3.2.0`) | `source.yaml` (`ref.tag`), `release.yaml` | `helm show chart` (OCI), 2026-10-16 |
-| Immich server image | `v3.2.0` | `release.yaml` (`controllers…image.tag`) | chart `values.yaml` default / README requires the tag |
-| Immich ML image | `v3.2.0-cuda` | `release.yaml` (`machine-learning…image.tag`) | Immich's CUDA build of the same release; Renovate groups it with the server |
+| Helm chart | `0.14.0` (`appVersion v4.0.0`) | `source.yaml` (`ref.tag`), `release.yaml` | rendered with Helm 4.3.2 and 4.3.3, 2026-12-22 |
+| Immich server image | `v3.4.3` | `release.yaml` (`controllers…image.tag`) | chart `values.yaml` default / README requires the tag |
+| Immich ML image | `v3.4.3-cuda` | `release.yaml` (`machine-learning…image.tag`) | Immich's CUDA build of the same release; Renovate groups it with the server |
 | PostgreSQL image | `16-vectorchord0.4.3-pgvectors0.2.0@sha256:1a078b2…` | `postgres.yaml`, `backup.yaml` | Immich's own image for PG16; moved from 14 on 2026-10-23 by dump and restore |
-| Valkey image | chart default (`9.1.2-alpine@sha256:48332…`) | `release.yaml` (`valkey.enabled`) | chart `values.yaml` |
+| Valkey image | chart default (`9.2.2-alpine@sha256:ae04a…`) | `release.yaml` (`valkey.enabled`) | chart `values.yaml` |
 
 Chart version is recorded in `versions.yaml` (`helm_charts.immich`); the DB image is in
 `versions.yaml` (`app_images.immich_postgres`). Image **tags** are used for the Immich/ML images
@@ -184,7 +184,7 @@ Machine learning (face detection and recognition, smart search) runs on the Tesl
 ## Verification
 
 ```sh
-helm template immich oci://ghcr.io/immich-app/immich-charts/immich --version 0.13.4 \
+helm template immich oci://ghcr.io/immich-app/immich-charts/immich --version 0.14.0 \
   --namespace immich --skip-tests --include-crds --kube-version 1.37.1 -f <values>
 kubectl kustomize kubernetes/apps/immich
 ```
