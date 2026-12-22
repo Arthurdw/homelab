@@ -26,7 +26,7 @@ KIND_VERSION="${KIND_VERSION:-v0.33.0}"
 # renovate: datasource=github-releases depName=fluxcd/flux2 extractVersion=^v(?<version>.+)$
 FLUX_VERSION="${FLUX_VERSION:-2.10.1}"
 # renovate: datasource=github-releases depName=FiloSottile/age
-AGE_VERSION="${AGE_VERSION:-v1.3.2}"
+AGE_VERSION="${AGE_VERSION:-v1.4.0}"
 # renovate: datasource=github-releases depName=getsops/sops
 SOPS_VERSION="${SOPS_VERSION:-v3.13.3}"
 
