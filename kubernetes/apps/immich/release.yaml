@@ -1,6 +1,6 @@
 ---
 # Immich — self-hosted photo/video library.
-#   Chart:  oci://ghcr.io/immich-app/immich-charts/immich 0.13.4 (appVersion v3.2.0)
+#   Chart:  oci://ghcr.io/immich-app/immich-charts/immich 0.14.0 (appVersion v4.0.0)
 #   Notes:  docs/apps/immich.md
 #
 # Every value below is a key the chart (bjw-s common-library) actually defines; see the chart's own
@@ -47,7 +47,7 @@ spec:
             image:
               # The chart README requires this: it does not follow Immich releases on its own.
               # renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
-              tag: v4.0.0
+              tag: v4.0.1
             env:
               TZ: Etc/UTC
 
@@ -156,7 +156,7 @@ spec:
               image:
                 # Keep in step with the server tag above (same Immich release, `-cuda` suffix).
                 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-machine-learning
-                tag: v4.0.0-cuda
+                tag: v4.0.1-cuda
               env:
                 # Immich 4 defaults to the re-exported `v2` models. Stay on the originals: v2 embeddings differ
                 # from the stored ones, which shifts smart search (immich-app/immich#33286), and v2 fills 8 GB

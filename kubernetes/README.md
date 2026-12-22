@@ -61,7 +61,7 @@ Every chart version below was verified against its upstream index or registry on
 | Monitoring | `kube-prometheus-stack` | 92.10.0 | `https://prometheus-community.github.io/helm-charts` |
 | NFS CSI driver | `csi-driver-nfs` | 4.13.5 | `https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts` |
 | Node-local storage | `local-path-provisioner` (OCI) | 0.0.37 | `oci://ghcr.io/rancher/local-path-provisioner/charts/local-path-provisioner` |
-| Immich | `immich` (OCI) | 0.13.4 | `oci://ghcr.io/immich-app/immich-charts/immich` |
+| Immich | `immich` (OCI) | 0.14.0 | `oci://ghcr.io/immich-app/immich-charts/immich` |
 | Audiobookshelf | `audiobookshelf` | 2.5.1 | `https://charts.christianhuth.de` |
 | Authentik | `authentik` | 2026.8.4 | `https://charts.goauthentik.io` |
 | Descheduler | `descheduler` | 0.37.0 | `https://kubernetes-sigs.github.io/descheduler` |

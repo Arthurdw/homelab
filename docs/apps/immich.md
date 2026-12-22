@@ -11,11 +11,11 @@ transcoding, smart search) plus a machine-learning worker.
 
 | Component | Pin | Where | Verified |
 |---|---|---|---|
-| Helm chart | `0.13.4` (`appVersion v3.2.0`) | `source.yaml` (`ref.tag`), `release.yaml` | `helm show chart` (OCI), 2026-10-16 |
-| Immich server image | `v4.0.0` | `release.yaml` (`controllers…image.tag`) | upgrade from v3.4.3 rehearsed locally, 2026-12-19 |
-| Immich ML image | `v4.0.0-cuda` | `release.yaml` (`machine-learning…image.tag`) | Immich's CUDA build of the same release; Renovate groups it with the server |
+| Helm chart | `0.14.0` (`appVersion v4.0.0`) | `source.yaml` (`ref.tag`), `release.yaml` | rendered with Helm 4.3.2 and 4.3.3, 2026-12-22 |
+| Immich server image | `v4.0.1` | `release.yaml` (`controllers…image.tag`) | upgrade from v3.4.3 rehearsed locally, 2026-12-22 |
+| Immich ML image | `v4.0.1-cuda` | `release.yaml` (`machine-learning…image.tag`) | Immich's CUDA build of the same release; Renovate groups it with the server |
 | PostgreSQL image | `16-vectorchord0.4.3-pgvectors0.2.0@sha256:1a078b2…` | `postgres.yaml`, `backup.yaml` | Immich's own image for PG16; moved from 14 on 2026-10-23 by dump and restore |
-| Valkey image | chart default (`9.1.2-alpine@sha256:48332…`) | `release.yaml` (`valkey.enabled`) | chart `values.yaml` |
+| Valkey image | chart default (`9.2.2-alpine@sha256:ae04a…`) | `release.yaml` (`valkey.enabled`) | chart `values.yaml` |
 
 Chart version is recorded in `versions.yaml` (`helm_charts.immich`); the DB image is in
 `versions.yaml` (`app_images.immich_postgres`). Image **tags** are used for the Immich/ML images
@@ -177,21 +177,8 @@ Machine learning (face detection and recognition, smart search) runs on the Tesl
   empty database (§Backup & restore), revert the image tags in Git, then resume. Anything uploaded after
   the dump is missing from the restored database.
 - **v3 → v4:** the first start converts all embeddings from `vector` to `halfvec` and rebuilds both vector
-  indexes. One embedding value outside ±65504 makes the server exit before it migrates anything
-  (immich-app/immich#34236). This read-only query must return no rows before the upgrade:
-
-  ```sh
-  kubectl -n immich exec -i immich-postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d immich' <<'SQL'
-  SELECT 'face_search' AS tbl, "faceId" AS id FROM face_search
-   WHERE EXISTS (SELECT 1 FROM unnest(embedding::real[]) v WHERE abs(v) >= 65504)
-  UNION ALL
-  SELECT 'smart_search', "assetId" FROM smart_search
-   WHERE EXISTS (SELECT 1 FROM unnest(embedding::real[]) v WHERE abs(v) >= 65504);
-  SQL
-  ```
-
-  If it returns a row, delete that row from the table it names, then rerun face detection or smart search
-  for the missing assets after the upgrade.
+  indexes. Go straight to v4.0.1 or later: on v4.0.0 one embedding value outside ±65504 made the server exit
+  before it migrated anything (immich-app/immich#34236). v4.0.1 also needs VectorChord 0.4 or later.
 - **ML models:** `MACHINE_LEARNING_MODEL_REVISION=main` keeps the original model exports; Immich 4 defaults
   to `v2`. Before switching, check that immich-app/immich#32377 (GPU memory growth) is fixed, and plan to
   rerun smart search for all assets, because v2 embeddings differ from the stored ones.
@@ -208,7 +195,7 @@ Machine learning (face detection and recognition, smart search) runs on the Tesl
 ## Verification
 
 ```sh
-helm template immich oci://ghcr.io/immich-app/immich-charts/immich --version 0.13.4 \
+helm template immich oci://ghcr.io/immich-app/immich-charts/immich --version 0.14.0 \
   --namespace immich --skip-tests --include-crds --kube-version 1.37.1 -f <values>
 kubectl kustomize kubernetes/apps/immich
 ```
