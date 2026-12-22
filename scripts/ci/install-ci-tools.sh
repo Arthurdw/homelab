@@ -27,13 +27,13 @@ set -euo pipefail
 
 # Pinned versions.
 # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
-HELM_VERSION="${HELM_VERSION:-4.3.2}"          # versions.yaml: ci_tools.helm
+HELM_VERSION="${HELM_VERSION:-4.3.3}"          # versions.yaml: ci_tools.helm
 # renovate: datasource=github-releases depName=mikefarah/yq
 YQ_VERSION="${YQ_VERSION:-v4.54.3}"
 # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.+)$
 ACTIONLINT_VERSION="${ACTIONLINT_VERSION:-1.7.12}"
 # renovate: datasource=github-releases depName=koalaman/shellcheck extractVersion=^v(?<version>.+)$
-SHELLCHECK_VERSION="${SHELLCHECK_VERSION:-0.11.0}"
+SHELLCHECK_VERSION="${SHELLCHECK_VERSION:-0.12.0}"
 # renovate: datasource=github-releases depName=yannh/kubeconform extractVersion=^v(?<version>.+)$
 KUBECONFORM_VERSION="${KUBECONFORM_VERSION:-0.8.0}"   # versions.yaml: ci_tools.kubeconform
 # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/v(?<version>.+)$
