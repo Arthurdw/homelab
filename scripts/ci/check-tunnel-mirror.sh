@@ -8,7 +8,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.." || exit 2
 
-yq --version 2>&1 | grep -q mikefarah || { echo "ERROR: mikefarah yq v4 is required" >&2; exit 2; }
+grep -q mikefarah <<<"$(yq --version 2>&1)" || { echo "ERROR: mikefarah yq v4 is required" >&2; exit 2; }
 
 cfg=kubernetes/apps/cloudflared/tunnel-config.yaml
 rules() { yq ".ingress[] | select(.hostname == \"$1\") | (.path // \"\") + \" -> \" + .service" "$cfg"; }

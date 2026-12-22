@@ -26,7 +26,7 @@ if ! command -v kind >/dev/null 2>&1; then
   chmod +x "$BIN_DIR/kind"
 fi
 
-if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+if grep -qx "$CLUSTER" <<<"$(kind get clusters 2>/dev/null)"; then
   echo "Cluster '$CLUSTER' already exists."
 else
   echo "Creating kind cluster '$CLUSTER'..."

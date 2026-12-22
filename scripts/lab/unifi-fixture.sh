@@ -100,15 +100,14 @@ UNIFI_FIXTURE_PASSWORD=$admin_pass
 ENV
 }
 
-controller_up() { curl -sk --max-time 5 "$URL/status" 2>/dev/null | grep -q '"up":true'; }
+controller_up() { grep -q '"up":true' <<<"$(curl -sk --max-time 5 "$URL/status" 2>/dev/null)"; }
 
 login_ok() {
   # shellcheck disable=SC1090
   . "$ENV_FILE"
   local body
   body="$(jq -nc --arg u "$UNIFI_FIXTURE_USERNAME" --arg p "$UNIFI_FIXTURE_PASSWORD" '{username:$u,password:$p}')"
-  curl -sk --max-time 10 -X POST "$URL/api/login" -H 'content-type: application/json' -d "$body" \
-    | grep -q '"rc":"ok"'
+  grep -q '"rc":"ok"' <<<"$(curl -sk --max-time 10 -X POST "$URL/api/login" -H 'content-type: application/json' -d "$body")"
 }
 
 do_up() {
@@ -180,8 +179,8 @@ do_up() {
     local body
     body="$(jq -nc --arg u "$UNIFI_FIXTURE_USERNAME" --arg p "$UNIFI_FIXTURE_PASSWORD" \
       '{cmd:"add-default-admin",name:$u,email:"labadmin@example.invalid",x_password:$p}')"
-    curl -sk --max-time 30 -X POST "$URL/api/cmd/sitemgr" -H 'content-type: application/json' -d "$body" \
-      | grep -q '"rc":"ok"' || die "creating the local admin failed"
+    grep -q '"rc":"ok"' <<<"$(curl -sk --max-time 30 -X POST "$URL/api/cmd/sitemgr" -H 'content-type: application/json' -d "$body")" \
+      || die "creating the local admin failed"
     login_ok || die "created the admin but cannot log in"
     note "created local admin '$UNIFI_FIXTURE_USERNAME' (site 'default')"
   fi
@@ -200,15 +199,15 @@ seed_existing() {
   jar="$(mktemp)"
   api="$URL/api/s/default"
   body="$(jq -nc --arg u "$UNIFI_FIXTURE_USERNAME" --arg p "$UNIFI_FIXTURE_PASSWORD" '{username:$u,password:$p}')"
-  curl -sk --max-time 10 -c "$jar" -X POST "$URL/api/login" -H 'content-type: application/json' -d "$body" \
-    | grep -q '"rc":"ok"' || { rm -f "$jar"; die "seed: login failed"; }
+  grep -q '"rc":"ok"' <<<"$(curl -sk --max-time 10 -c "$jar" -X POST "$URL/api/login" -H 'content-type: application/json' -d "$body")" \
+    || { rm -f "$jar"; die "seed: login failed"; }
 
   if curl -sk --max-time 10 -b "$jar" "$api/rest/networkconf" | jq -e '.data[] | select(.name=="server")' >/dev/null; then
     note "network 'server' present"
   else
-    curl -sk --max-time 10 -b "$jar" -X POST "$api/rest/networkconf" -H 'content-type: application/json' \
-      -d '{"name":"server","purpose":"corporate","enabled":true,"vlan_enabled":true,"vlan":4,"ip_subnet":"10.10.0.1/16","networkgroup":"LAN","dhcpd_enabled":true,"dhcpd_start":"10.10.0.100","dhcpd_stop":"10.10.255.254","setting_preference":"manual"}' \
-      | grep -q '"rc":"ok"' || { rm -f "$jar"; die "seed: creating network 'server' failed"; }
+    grep -q '"rc":"ok"' <<<"$(curl -sk --max-time 10 -b "$jar" -X POST "$api/rest/networkconf" -H 'content-type: application/json' \
+      -d '{"name":"server","purpose":"corporate","enabled":true,"vlan_enabled":true,"vlan":4,"ip_subnet":"10.10.0.1/16","networkgroup":"LAN","dhcpd_enabled":true,"dhcpd_start":"10.10.0.100","dhcpd_stop":"10.10.255.254","setting_preference":"manual"}')" \
+      || { rm -f "$jar"; die "seed: creating network 'server' failed"; }
     note "created network 'server' (VLAN 4, 10.10.0.0/16)"
   fi
 
@@ -220,8 +219,8 @@ seed_existing() {
       note "client $mac ($host) present"
     else
       body="$(jq -nc --arg m "$mac" --arg n "$host" '{mac:$m,name:$n,note:"seeded outside tofu"}')"
-      curl -sk --max-time 10 -b "$jar" -X POST "$api/rest/user" -H 'content-type: application/json' -d "$body" \
-        | grep -q '"rc":"ok"' || { rm -f "$jar"; die "seed: creating client $mac failed"; }
+      grep -q '"rc":"ok"' <<<"$(curl -sk --max-time 10 -b "$jar" -X POST "$api/rest/user" -H 'content-type: application/json' -d "$body")" \
+        || { rm -f "$jar"; die "seed: creating client $mac failed"; }
       note "created client $mac ($host), no fixed IP"
     fi
   done
