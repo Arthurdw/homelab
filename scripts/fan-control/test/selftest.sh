@@ -94,7 +94,7 @@ for tp in 30:0 42:0 46:5 50:10 54:18 60:35 70:100 80:100; do
   check "default curve ${tp%%:*}°C -> ${tp##*:}%" \
     test "$(GPU_FAN_CONTROL_CONF=/dev/null ctl curve "${tp%%:*}")" = "${tp##*:}"
 done
-reads_exporter() { ctl check | grep -q '40°C -> 35%'; }
+reads_exporter() { local out; out="$(ctl check)" && grep -q '40°C -> 35%' <<<"$out"; }
 wrong_chip() { ! GPU_FAN_CONTROL_CONF=/dev/null HWMON_NAME=nct6799 PWM_CHANNEL=2 EXPORTER_URL="file://$w/metrics" ctl check 2>/dev/null; }
 unknown_command() { ! ctl frobnicate 2>/dev/null; }
 check "check finds the chip and reads the exporter" reads_exporter

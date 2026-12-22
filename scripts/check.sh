@@ -82,7 +82,7 @@ else
 fi
 
 # --- Flux postBuild variables (needs mikefarah yq) ---
-if have yq && yq --version 2>&1 | grep -q mikefarah; then
+if have yq && grep -q mikefarah <<<"$(yq --version 2>&1)"; then
   echo "== cluster settings =="
   ./scripts/ci/check-cluster-settings.sh || { echo "FAILED: cluster settings"; fail=1; }
   echo "== tunnel mirror =="

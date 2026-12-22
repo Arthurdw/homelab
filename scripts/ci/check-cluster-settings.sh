@@ -17,7 +17,7 @@ cd "$(dirname "$0")/../.." || exit 2
 fail=0
 err() { printf 'ERROR: %s\n' "$*" >&2; fail=1; }
 
-yq --version 2>&1 | grep -q mikefarah || { echo "ERROR: mikefarah yq v4 is required" >&2; exit 2; }
+grep -q mikefarah <<<"$(yq --version 2>&1)" || { echo "ERROR: mikefarah yq v4 is required" >&2; exit 2; }
 
 mapfile -t settings < <(find kubernetes/clusters -mindepth 2 -maxdepth 2 -name cluster-settings.yaml | sort)
 [ "${#settings[@]}" -gt 0 ] || { echo "ERROR: no kubernetes/clusters/*/cluster-settings.yaml" >&2; exit 2; }

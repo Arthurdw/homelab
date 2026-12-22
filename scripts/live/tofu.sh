@@ -109,7 +109,7 @@ if [ "$root" = truenas ]; then
   for u in jolien dunia; do
     var="TF_VAR_user_${u}_password"
     [ -z "${!var:-}" ] || continue
-    if [ "$action" = apply ] && ! "$TOFU" state list 2>/dev/null | grep -qx "truenas_user.$u"; then
+    if [ "$action" = apply ] && ! grep -qx "truenas_user.$u" <<<"$("$TOFU" state list 2>/dev/null)"; then
       read -rsp "Initial password for $u (min 12 chars, SMB login): " p1; echo
       read -rsp "Again: " p2; echo
       [ "$p1" = "$p2" ] || die "the two passwords for $u differ"

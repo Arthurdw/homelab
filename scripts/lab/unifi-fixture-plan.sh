@@ -69,7 +69,7 @@ host="${UNIFI_FIXTURE_URL#https://}"
 host="${host%%:*}"
 case "$host" in 127.0.0.1|localhost) : ;; *) die "refusing: host '$host' is not loopback" ;; esac
 case "${UNIFI_FIXTURE_URL#https://*:}" in *[!0-9]*) die "refusing: '$UNIFI_FIXTURE_URL' has a path or extra parts" ;; esac
-curl -sk --max-time 5 "$UNIFI_FIXTURE_URL/status" | grep -q '"up":true' \
+grep -q '"up":true' <<<"$(curl -sk --max-time 5 "$UNIFI_FIXTURE_URL/status")" \
   || die "no controller answering at $UNIFI_FIXTURE_URL (run: just lab-unifi-up)"
 
 # Same fake MACs the fixture seeds (FIXTURE_HOST_MACS in scripts/lab/unifi-fixture.sh). Never real.
@@ -126,9 +126,10 @@ jar="$(mktemp)"
 trap 'rm -f "$jar"' EXIT
 curl -sk --max-time 10 -c "$jar" -X POST "$UNIFI_FIXTURE_URL/api/login" -H 'content-type: application/json' \
   -d "$(jq -nc --arg u "$UNIFI_FIXTURE_USERNAME" --arg p "$UNIFI_FIXTURE_PASSWORD" '{username:$u,password:$p}')" >/dev/null
-curl -sk --max-time 10 -b "$jar" "$UNIFI_FIXTURE_URL/api/s/default/rest/networkconf" \
-  | jq -r '.data[] | select(.name=="hl-k8s") | "   hl-k8s: vlan \(.vlan) subnet \(.ip_subnet) purpose \(.purpose) dhcpd \(.dhcpd_start)-\(.dhcpd_stop)"' \
-  | tee /dev/stderr | grep -q 'hl-k8s' || die "hl-k8s is not on the controller after apply"
+hl_k8s="$(curl -sk --max-time 10 -b "$jar" "$UNIFI_FIXTURE_URL/api/s/default/rest/networkconf" \
+  | jq -r '.data[] | select(.name=="hl-k8s") | "   hl-k8s: vlan \(.vlan) subnet \(.ip_subnet) purpose \(.purpose) dhcpd \(.dhcpd_start)-\(.dhcpd_stop)"')" || hl_k8s=""
+[ -n "$hl_k8s" ] || die "hl-k8s is not on the controller after apply"
+printf '%s\n' "$hl_k8s" >&2
 
 clients() { curl -sk --max-time 10 -b "$jar" "$UNIFI_FIXTURE_URL/api/s/default/rest/user"; }
 server_id="$(curl -sk --max-time 10 -b "$jar" "$UNIFI_FIXTURE_URL/api/s/default/rest/networkconf" | jq -r '.data[] | select(.name=="server") | ._id')"

@@ -82,7 +82,7 @@ IFS=. read -r o1 o2 o3 o4 extra <<<"$host"
 rest="${url#https://*:}"
 case "${rest%/}" in 8006) : ;; *) die "refusing: '$url' has a path or extra parts" ;; esac
 [ -n "${LAB_PVE_API_TOKEN:-}" ] && [ -f "${LAB_PVE_SSH_KEY:-}" ] || die "fixture env lacks a token or ssh key (run: just lab-pve)"
-curl -sk --max-time 5 -o /dev/null -w '%{http_code}' "${url%/}/api2/json/version" | grep -q '^200$\|^401$' \
+grep -q '^200$\|^401$' <<<"$(curl -sk --max-time 5 -o /dev/null -w '%{http_code}' "${url%/}/api2/json/version")" \
   || die "no Proxmox answering at $url (run: just lab-pve)"
 
 log "scratch copy of the root and module ($WORK)"
@@ -187,7 +187,7 @@ log "check the storage-link bridge on the fixture"
 pve_ssh "ip -d link show vmbr1 | head -1; ip -d link show nic2 | head -1; ip -4 -br addr show vmbr1; bridge link show dev nic2 | head -1" | sed 's/^/   /'
 [ "$(pve_ssh "cat /sys/class/net/vmbr1/mtu /sys/class/net/nic2/mtu" | tr '\n' ' ')" = "9000 9000 " ] \
   || die "vmbr1 and nic2 are not both at MTU 9000"
-pve_ssh "ip -4 -o addr show vmbr1" | grep -q '10\.99\.0\.1/29' || die "vmbr1 does not have 10.99.0.1/29"
+grep -q '10\.99\.0\.1/29' <<<"$(pve_ssh "ip -4 -o addr show vmbr1")" || die "vmbr1 does not have 10.99.0.1/29"
 pve_ssh "test -e /sys/class/net/vmbr1/brif/nic2" || die "nic2 is not a port of vmbr1"
 note "vmbr1: 10.99.0.1/29, MTU 9000, port nic2 at MTU 9000"
 

@@ -54,7 +54,7 @@ if [ "${#missing[@]}" -gt 0 ]; then
   log "       install pinned copies with: scripts/ci/install-ci-tools.sh helm yq" >&2
   exit 2
 fi
-if ! yq --version 2>&1 | grep -q 'mikefarah'; then
+if ! grep -q 'mikefarah' <<<"$(yq --version 2>&1)"; then
   log "ERROR: yq must be the mikefarah yq v4 (got: $(yq --version 2>&1))." >&2
   log "       (e.g. pip's 'yq'/'jq' wrapper is not compatible.)" >&2
   exit 2
@@ -150,6 +150,9 @@ classify() {
   fi
 }
 
+# err_line <errfile> -> helm's error on one line, without the "Pulled:/Digest:" lines an OCI pull prints first
+err_line() { grep -vE '^(Pulled|Digest): ' "$1" | tr '\n' ' '; }
+
 for f in "${all_files[@]}"; do
   mapfile -t idxs < <(yq -r 'select(.kind == "HelmRelease") | documentIndex' "$f" 2>/dev/null)
   for idx in "${idxs[@]}"; do
@@ -232,7 +235,7 @@ for f in "${all_files[@]}"; do
     fi
 
     kind="$(classify "$tmp/render.err")"
-    head -3 "$tmp/render.err" | sed 's/^/    /' >&2
+    sed 's/^/    /' "$tmp/render.err" >&2
     case "$kind" in
       required)
         incomplete=$((incomplete + 1))
@@ -241,12 +244,12 @@ for f in "${all_files[@]}"; do
         ;;
       network)
         failed=$((failed + 1))
-        failed_list+=("$label: chart could not be fetched: $(head -1 "$tmp/render.err")")
+        failed_list+=("$label: chart could not be fetched: $(err_line "$tmp/render.err")")
         log "FAIL: chart could not be fetched"
         ;;
       *)
         failed=$((failed + 1))
-        failed_list+=("$label: render error: $(head -1 "$tmp/render.err")")
+        failed_list+=("$label: render error: $(err_line "$tmp/render.err")")
         log "FAIL: helm template failed (this is the class of bug the check exists to catch)"
         ;;
     esac

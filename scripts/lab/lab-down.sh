@@ -7,7 +7,7 @@ export PATH="$HOME/.local/bin:$PATH"
 CLUSTER="${CLUSTER:-homelab-lab}"
 
 printf '\n== removing kind cluster %s ==\n' "$CLUSTER"
-if command -v kind >/dev/null 2>&1 && kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+if command -v kind >/dev/null 2>&1 && grep -qx "$CLUSTER" <<<"$(kind get clusters 2>/dev/null)"; then
   kind delete cluster --name "$CLUSTER"
 else
   echo "cluster not present"

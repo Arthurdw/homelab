@@ -34,7 +34,7 @@ log "1/4 tool check"
 note "kind $(kind version | awk '{print $2}') | flux $(flux --version) | branch $BRANCH"
 
 log "2/4 kind cluster '$CLUSTER'"
-if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+if grep -qx "$CLUSTER" <<<"$(kind get clusters 2>/dev/null)"; then
   note "already exists"
 else
   kind create cluster --name "$CLUSTER" --wait 180s
