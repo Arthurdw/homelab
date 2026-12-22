@@ -18,6 +18,9 @@ metadata:
   namespace: immich
 spec:
   interval: 1h
+  # A major pulls new images (the CUDA one is several GB) and converts the database on first start. The
+  # default 5m would mark a slow but healthy upgrade as failed.
+  timeout: 15m
   chartRef:
     kind: OCIRepository
     name: immich
@@ -28,8 +31,11 @@ spec:
       retries: 3
   upgrade:
     crds: CreateReplace
-    remediation:
-      retries: 3
+    # Never roll back on its own: once a new version has migrated the database, the old one refuses to
+    # start. A failed upgrade is retried instead; going back means restoring the dump (docs/apps/immich.md).
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 5m
   values:
     # --------------------------------------------------------------------------------------------
     # Shared by every Immich component (server + machine-learning).
@@ -41,7 +47,7 @@ spec:
             image:
               # The chart README requires this: it does not follow Immich releases on its own.
               # renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
-              tag: v3.4.3
+              tag: v4.0.1
             env:
               TZ: Etc/UTC
 
@@ -56,6 +62,12 @@ spec:
     server:
       controllers:
         main:
+          # Stop the old server before the new one migrates the database. Not `strategy: Recreate`: Helm
+          # applies server-side, and the API server rejects Recreate while the live Deployment still
+          # carries the defaulted rollingUpdate fields.
+          rollingUpdate:
+            maxSurge: 0
+            maxUnavailable: 1
           pod:
             runtimeClassName: nvidia
           containers:
@@ -144,7 +156,12 @@ spec:
               image:
                 # Keep in step with the server tag above (same Immich release, `-cuda` suffix).
                 # renovate: datasource=docker depName=ghcr.io/immich-app/immich-machine-learning
-                tag: v3.4.3-cuda
+                tag: v4.0.1-cuda
+              env:
+                # Immich 4 defaults to the re-exported `v2` models. Stay on the originals: v2 embeddings differ
+                # from the stored ones, which shifts smart search (immich-app/immich#33286), and v2 fills 8 GB
+                # cards such as the P4 during long jobs (immich-app/immich#32377).
+                MACHINE_LEARNING_MODEL_REVISION: main
               # Same 1s chart default as the server: during a bulk upload the ping misses it while the
               # models run, and the pod flaps NotReady. Only these keys override the chart.
               probes:
