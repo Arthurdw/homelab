@@ -148,7 +148,7 @@ spec:
       containers:
         - name: seafile
           # versions.yaml app_images.seafile
-          image: docker.io/seafileltd/seafile-mc:14.0.11@sha256:7b809052450067bb5c508600409db261d3d498971b77c8ecd647ccaf079323f3
+          image: docker.io/seafileltd/seafile-mc:14.0.12@sha256:5d3d6609812ea2341a133507e4ab05227eb0f453aff3a4a2e3ff34ae50d90e24
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -266,7 +266,7 @@ spec:
             - name: logs
               mountPath: /shared/seafile/logs
             - name: local-settings
-              mountPath: /opt/seafile/seafile-server-14.0.11/seahub/seahub/local_settings.py
+              mountPath: /opt/seafile/seafile-server-14.0.12/seahub/seahub/local_settings.py
               subPath: local_settings.py
               readOnly: true
       volumes:
