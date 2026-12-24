@@ -114,7 +114,7 @@ app_images:
   # SeaDoc for Seafile wikis and .sdoc files (kubernetes/apps/seafile/seadoc.yaml). Seafile 14.0's docs ship the
   # 2.0 line (seadoc.yml: sdoc-server:2.0-latest); take a new major only once the Seafile docs move to it.
   # renovate: datasource=docker depName=docker.io/seafileltd/sdoc-server
-  seafile_seadoc: "docker.io/seafileltd/sdoc-server:3.0.10@sha256:35f52045a5c791d480ba910f899fd070403c66d01974cdc665519c0c1632316b"
+  seafile_seadoc: "docker.io/seafileltd/sdoc-server:3.0.11@sha256:5c2a62b0c483d0fef7cd79f7e797f019580978521fefb4988eca521f9083bc84"
   # renovate: datasource=docker depName=docker.io/library/mariadb
   seafile_mariadb: "docker.io/library/mariadb:13.1.2@sha256:396c449ce655b679f6abca2ecbcf7c2dfe1df233b3f22d83f2db17d5fcd1006c"
   # renovate: datasource=docker depName=docker.io/library/memcached
