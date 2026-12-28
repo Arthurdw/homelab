@@ -89,38 +89,9 @@ secrets-verify:
 secrets-gen-homelab *args:
   ./scripts/secrets/gen-homelab-secrets.sh {{args}}
 
-# Build every kustomization and schema-check it. Mirrors the CI `kubernetes` job — if you
-# change one, change the other. A failed or empty render is an error, never a silent pass.
+# Build every kustomization and schema-check it (the same script as the CI `kubernetes` job)
 k8s-validate:
-  #!/usr/bin/env bash
-  set -euo pipefail
-  if command -v kustomize >/dev/null 2>&1; then
-    render() { kustomize build "$1"; }
-  elif command -v kubectl >/dev/null 2>&1; then
-    render() { kubectl kustomize "$1"; }
-  else
-    echo "ERROR: need kustomize or kubectl on PATH" >&2; exit 1
-  fi
-  mapfile -t dirs < <(find kubernetes -name kustomization.yaml -exec dirname {} \; 2>/dev/null | sort)
-  if [ ${#dirs[@]} -eq 0 ]; then echo "no kustomizations yet"; exit 0; fi
-  rc=0
-  for d in "${dirs[@]}"; do
-    echo "== build $d =="
-    if ! manifest="$(render "$d")"; then
-      echo "ERROR: $d failed to render" >&2; rc=1; continue
-    fi
-    if [ -z "${manifest//[[:space:]]/}" ]; then
-      echo "ERROR: $d rendered empty" >&2; rc=1; continue
-    fi
-    if command -v kubeconform >/dev/null 2>&1; then
-      # SOPS metadata on encrypted Secrets is not part of the Secret schema; strip it first.
-      if command -v yq >/dev/null 2>&1; then manifest="$(printf '%s\n' "$manifest" | yq 'del(.sops)')"; fi
-      printf '%s\n' "$manifest" | kubeconform -strict -summary -ignore-missing-schemas - || rc=1
-    else
-      echo "  rendered ok (install kubeconform for schema checks)"
-    fi
-  done
-  exit "$rc"
+  ./scripts/ci/validate-kustomizations.sh
 
 # Validate generated Talos machine configs (talosctl validate --mode metal; offline)
 talos-validate:

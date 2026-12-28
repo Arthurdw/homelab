@@ -91,17 +91,7 @@ jobs:
       - name: seafile local_settings.py mount matches the image version
         run: scripts/ci/check-seafile-mount.sh
       - name: validate
-        shell: bash
-        run: |
-          set -euo pipefail
-          mapfile -t dirs < <(find kubernetes -name kustomization.yaml -exec dirname {} \; 2>/dev/null || true)
-          if [ ${#dirs[@]} -eq 0 ]; then echo "no kustomizations yet"; exit 0; fi
-          for d in "${dirs[@]}"; do
-            echo "::group::build $d"
-            # `del(.sops)`: SOPS metadata on encrypted Secrets is not part of the Secret schema.
-            kustomize build "$d" | yq 'del(.sops)' | kubeconform -strict -summary -ignore-missing-schemas -
-            echo "::endgroup::"
-          done
+        run: scripts/ci/validate-kustomizations.sh
 
   # Abstract render check: catches HelmRelease `values` that break a chart's templates
   # without a live cluster (the technitium `service.type` bug). No credentials, no apply.
