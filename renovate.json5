@@ -352,5 +352,13 @@
         '> [!WARNING]\n> **Merging upgrades the cluster.** tuppr rolls the new version out node by node (Talos: drain and reboot each node; Kubernetes: `talosctl upgrade-k8s`, no reboots). Before merging: one minor step at a time (if several PRs are open, merge the oldest first and wait for it to finish), check the Talos support matrix, and for a new Kubernetes minor check that Flux supports it. Watch with `kubectl get talosupgrade,kubernetesupgrade -w`; pause with the suspend annotation (docs/runbooks/upgrades.md §5).',
       ],
     },
+    {
+      // PR #263 (Kubernetes 1.37 -> 1.38) was merged while the nodes ran Talos 1.14, which supports up to 1.37:
+      // `talosctl upgrade-k8s` refused it and the KubernetesUpgrade ended in Failed. Raise the bound to the
+      // newest minor the running Talos supports, once every node is on that Talos (1.15 supports 1.38).
+      description: 'Kubernetes: stay on the newest minor that the running Talos (1.14) supports',
+      matchDepNames: ['kubernetes/kubernetes'],
+      allowedVersions: '<1.38',
+    },
   ],
 }
