@@ -167,7 +167,7 @@ app_images:
   # GitHub -> Forgejo mirror job (kubernetes/apps/forgejo-mirror, homelab overlay only; docs/decisions.md §5.21).
   # Community tool; it reads the GitHub token, so its updates are reviewed by hand (renovate.json5).
   # renovate: datasource=docker depName=docker.io/buddyspencer/gickup
-  gickup: "docker.io/buddyspencer/gickup:0.10.47@sha256:a0307e9c131b45b0d2039417f291b7ef44580d9d9e303bb5a6083aaf82691044"
+  gickup: "docker.io/buddyspencer/gickup:0.10.48@sha256:1126b58aa54f1815f95770e7f92da857377623cfb89593401cb15193014651cc"
 
 ci_tools:
   # renovate: datasource=github-releases depName=terraform-linters/tflint extractVersion=^v(?<version>.+)$
