@@ -144,7 +144,7 @@ app_images:
   # Cloudflare Tunnel connector (kubernetes/apps/cloudflared, homelab overlay only; docs/decisions.md §5.13).
   # 2026.9.3 is from 2026-09-24; 2026.10.x was under two weeks old when pinned.
   # renovate: datasource=docker depName=docker.io/cloudflare/cloudflared
-  cloudflared: "docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254"
+  cloudflared: "docker.io/cloudflare/cloudflared:2026.12.1@sha256:f982e967f083fdb1c6da08954f21e839e117c269f914ec84bfb364f944788cc7"
   # RIPE Atlas software probe (kubernetes/apps/ripe-atlas, homelab overlay only; docs/decisions.md §5.19).
   # Community image (RIPE ships none); the 5130-probe tag was pushed 2026-08-20.
   # renovate: datasource=docker depName=docker.io/jamesits/ripe-atlas
