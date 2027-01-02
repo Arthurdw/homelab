@@ -152,7 +152,7 @@ app_images:
   # Public share proxy for Immich (kubernetes/apps/immich/public-proxy.yaml). 4.0.0 is from 2026-10-07;
   # 4.1.x was under two weeks old when pinned.
   # renovate: datasource=docker depName=docker.io/alangrainger/immich-public-proxy
-  immich_public_proxy: "docker.io/alangrainger/immich-public-proxy:4.2.0@sha256:07aa43bd107a046b35b6c6d2b6918329c2425446068ebda2169ebb8b7e381225"
+  immich_public_proxy: "docker.io/alangrainger/immich-public-proxy:4.3.0@sha256:52c7dbe3e9baeb75f93907a049ad8a8fff434dcde2f6401c6eae884c02798ed0"
   # Prometheus data-dir chown initContainer (kubernetes/infrastructure/monitoring/release.yaml)
   # renovate: datasource=docker depName=docker.io/library/busybox
   busybox: "docker.io/library/busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
